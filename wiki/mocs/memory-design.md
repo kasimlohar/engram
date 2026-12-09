@@ -1,0 +1,27 @@
+---
+type: MOC
+title: "Memory design"
+status: stable
+generated:
+  by: claude-code
+  at: 2026-12-09T05:56:00Z
+stale_after: 2027-06-09
+sources:
+  - id: brief
+    resource: /_sources/2026-12-09-tier-2-hybrid-retrieval.md
+    sha256: 00f4569cafaa6b7e59f4953717d6e040d5a1e72d9ee6f17ac4514388bc520ca6
+related:
+  - /wiki/mocs/provenance-and-validation.md
+  - /wiki/mocs/retrieval-and-qmd.md
+---
+# Memory design
+
+Scope: why engram compiles durable Markdown memory, and what that design costs.[^brief]
+
+- [/wiki/decisions/0001-tier-1-markdown-graph.md](/wiki/decisions/0001-tier-1-markdown-graph.md)
+- [/wiki/concepts/compilation-first-memory.md](/wiki/concepts/compilation-first-memory.md)
+- [/wiki/concepts/token-economics.md](/wiki/concepts/token-economics.md)
+- [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md)
+- [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md)
+
+[^brief]: [Tier 2 hybrid retrieval upgrade brief](/_sources/2026-12-09-tier-2-hybrid-retrieval.md)
