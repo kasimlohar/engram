@@ -1,0 +1,88 @@
+version: 1
+corpus: demo-vault
+tasks:
+  - id: SF-01
+    category: single_fact
+    query: "What database does Ledger Service use for double-entry settlement postings?"
+    expected_facts:
+      - "PostgreSQL 16"
+    expected_nodes:
+      - "/wiki/entities/ledger-service.md"
+  - id: SF-02
+    category: single_fact
+    query: "What header and retention window are required for idempotent webhook delivery?"
+    expected_facts:
+      - "X-Aurora-Idempotency-Key"
+      - "24 hours"
+    expected_nodes:
+      - "/wiki/concepts/idempotent-webhook-delivery.md"
+  - id: SF-03
+    category: single_fact
+    query: "What rate limit cap does the Adaptive Sliding Window decision enforce?"
+    expected_facts:
+      - "1,500 requests per minute"
+      - "10-second"
+    expected_nodes:
+      - "/wiki/decisions/0002-adaptive-sliding-window.md"
+  - id: SF-04
+    category: single_fact
+    query: "What were the initial Token Bucket rate limit and burst ceiling in RFC-014?"
+    expected_facts:
+      - "1,200 requests per minute"
+      - "200 requests"
+    expected_nodes:
+      - "/wiki/concepts/token-bucket-rate-limiting.md"
+  - id: SF-05
+    category: single_fact
+    query: "How does Tenant RBAC policy handle suspicious obfuscation or unparseable 4-eyes reviews?"
+    expected_facts:
+      - "_quarantine/"
+      - "fail-closed"
+    expected_nodes:
+      - "/wiki/entities/tenant-rbac-policy.md"
+  - id: MH-01
+    category: multi_hop
+    query: "How does Aurora Gateway connect to Ledger Service and idempotent webhook delivery?"
+    expected_facts:
+      - "PostgreSQL 16"
+      - "X-Aurora-Idempotency-Key"
+    expected_nodes:
+      - "/wiki/entities/aurora-gateway.md"
+      - "/wiki/entities/ledger-service.md"
+      - "/wiki/concepts/idempotent-webhook-delivery.md"
+  - id: MH-02
+    category: multi_hop
+    query: "Which decision enforces tenant egress RBAC across Aurora Gateway and Tenant RBAC policy?"
+    expected_facts:
+      - "0003"
+      - "tenant"
+      - "_quarantine"
+    expected_nodes:
+      - "/wiki/decisions/0003-enforce-tenant-egress-rbac.md"
+      - "/wiki/entities/tenant-rbac-policy.md"
+  - id: CT-01
+    category: contradiction_temporal
+    query: "What conflict exists between RFC-014 and AUD-029 on cache invalidation TTL?"
+    expected_facts:
+      - "300-second"
+      - "15-second"
+    expected_nodes:
+      - "/wiki/concepts/cache-invalidation-strategy.md"
+  - id: CT-02
+    category: contradiction_temporal
+    query: "Which decision superseded Token Bucket limits on 2026-02-04 and why?"
+    expected_facts:
+      - "0001-adopt-token-bucket-limits.md"
+      - "Adaptive Sliding Window"
+      - "2.4x"
+    expected_nodes:
+      - "/wiki/decisions/0002-adaptive-sliding-window.md"
+      - "/wiki/decisions/0001-adopt-token-bucket-limits.md"
+  - id: CT-03
+    category: contradiction_temporal
+    query: "When did Token Bucket rate limiting end and what triggered the replacement?"
+    expected_facts:
+      - "2026-02-04"
+      - "2.4x"
+    expected_nodes:
+      - "/wiki/concepts/token-bucket-rate-limiting.md"

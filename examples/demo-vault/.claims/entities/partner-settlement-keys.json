@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/entities/partner-settlement-keys.md",
+  "claims": [
+    {
+      "id": "claim-partner-alpha-scope",
+      "statement": "Partner settlement signing keys are restricted strictly to tenant partner-alpha and role sec-ops.",
+      "source_id": "sec007",
+      "span": "/_sources/2026-03-01-rbac-tenant-isolation-spec.md#L19-L21",
+      "span_sha256": "588a03cd4fcc37fb9bfd2682c3a3a0218639406dadcdac32968f78e26acb0377",
+      "status": "valid"
+    }
+  ]
+}

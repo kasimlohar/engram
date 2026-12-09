@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/decisions/0002-adaptive-sliding-window.md",
+  "claims": [
+    {
+      "id": "claim-sliding-window-cap",
+      "statement": "Effective 2026-02-04, Aurora Gateway replaces Token Bucket with Adaptive Sliding Window capped at 1,500 rpm.",
+      "source_id": "aud029",
+      "span": "/_sources/2026-02-04-cache-invalidation-audit.md#L8-L11",
+      "span_sha256": "95e07ff8a89191e3dbf2c47c570074eccf10aa0834a5a65af864aa35c3e58fb8",
+      "status": "valid"
+    }
+  ]
+}

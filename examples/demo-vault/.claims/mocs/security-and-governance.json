@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/mocs/security-and-governance.md",
+  "claims": [
+    {
+      "id": "claim-moc-sec-scope",
+      "statement": "All records carry mandatory tenant and acl attributes enforced in deterministic code.",
+      "source_id": "sec007",
+      "span": "/_sources/2026-03-01-rbac-tenant-isolation-spec.md#L7-L10",
+      "span_sha256": "f84113c46063bfd2d2fd0e26264d96a14c17a4e2789e0212505b29ac2a1cb116",
+      "status": "valid"
+    }
+  ]
+}

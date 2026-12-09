@@ -1,0 +1,12 @@
+---
+description: Route durable project memory reads, writes, and validation through engram CLI
+globs: ["wiki/**", "research/**", "_sources/**"]
+alwaysApply: false
+---
+
+# engram Vault Rules
+
+- Follow `AGENTS.md` in the vault root; keep canonical prose in `wiki/` grounded in `_sources/` SHA-256 hashes.
+- Use `engram egress search` / `engram egress read` for recalled context and `engram ingress` for external inputs.
+- Never overwrite higher-`trust_tier` nodes from lower-trust sources; flag contradictions with `> CONFLICT:`.
+- Run `engram validate` after any edit to `wiki/`, `research/`, or `.claims/`.

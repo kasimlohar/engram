@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/concepts/idempotent-webhook-delivery.md",
+  "claims": [
+    {
+      "id": "claim-webhook-header",
+      "statement": "Webhook deliveries require an X-Aurora-Idempotency-Key header persisted for 24 hours.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L24-L25",
+      "span_sha256": "cd4d4b89c78e71cbb099a7011a6a10d2ec8b5e3403bbf9c18569a43a4c75b4a1",
+      "status": "valid"
+    }
+  ]
+}

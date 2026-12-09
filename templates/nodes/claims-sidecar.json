@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/concepts/example.md",
+  "claims": [
+    {
+      "id": "claim-example-01",
+      "statement": "Atomic claim supported by the exact source line range.",
+      "source_id": "src1",
+      "span": "/_sources/2026-01-01-source-slug.md#L1-L5",
+      "span_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "status": "valid"
+    }
+  ]
+}
