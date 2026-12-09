@@ -1,0 +1,9 @@
+# Local editor state is not part of the knowledge bundle.
+.obsidian/
+
+# Python and OS cruft.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
