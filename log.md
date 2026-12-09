@@ -119,7 +119,6 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
 - Verified `http://127.0.0.1:8181/health` returns `ok` and `git status` shows no
   SQLite or cache files.
 
-
 ## 2026-12-09T16:15:00Z — ingest
 
 - Preserved the Tier 3 upgrade brief verbatim as
@@ -172,7 +171,6 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
   scored High/Medium/Low synthetic pairs; `consolidate.sh` validated isolated
   worktree creation and shared-summary partition guards; `git status` shows no
   `.neo4j/`, `.worktrees/`, SQLite, or cache files.
-
 
 ## 2026-12-09T16:36:00Z — ingest
 
