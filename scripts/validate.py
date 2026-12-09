@@ -68,6 +68,13 @@ SPAN_RE = re.compile(r"^(/[^\s#]+)#L(\d+)(?:-L(\d+))?$")
 REQUIRED_PATHS = (
     "_sources",
     "_quarantine",
+    "_quarantine/lessons.md",
+    "_errors",
+    "_errors/error_book.yaml",
+    "_attestations",
+    "eval",
+    "eval/golden_tasks.yaml",
+    "eval/benchmark.py",
     ".claims",
     "schema",
     "schema/engram.yaml",
@@ -93,6 +100,10 @@ REQUIRED_PATHS = (
     "scripts/sync_graph.py",
     "scripts/graph_query.py",
     "scripts/resolve.py",
+    "scripts/dream.py",
+    "scripts/error_book.py",
+    "scripts/attest.py",
+    "scripts/merge_queue.sh",
     "scripts/consolidate.sh",
     "scripts/reindex.sh",
     "scripts/git-hooks/post-commit",
@@ -1264,6 +1275,82 @@ def iter_link_docs(root: Path):
             yield path
 
 
+MAX_AGENTS_INSTRUCTIONS = 150
+AGENTS_WHY_RE = re.compile(r"<!--\s*why:\s*\S.+?-->", re.DOTALL | re.IGNORECASE)
+RULE_START_RE = re.compile(r"^\s*(?:\d+\.|-)\s+")
+CLAUSE_SPLIT_RE = re.compile(r"(?:\.(?=\s|$)|;(?=\s|$))")
+
+
+def validate_agents_budget(
+    root: Path, report: Report, max_instructions: int = MAX_AGENTS_INSTRUCTIONS
+) -> tuple[int, int]:
+    """Enforce AGENTS.md hard <150 instruction ceiling and inline why-comments."""
+    agents_path = root / "AGENTS.md"
+    if not agents_path.is_file():
+        return 0, 0
+    text = agents_path.read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+
+    # Segment rules inside sections into contiguous rule blocks ending at why-comments or blank lines.
+    blocks: list[list[str]] = []
+    cur: list[str] = []
+    in_comment = False
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped and not in_comment:
+            if cur:
+                blocks.append(cur)
+                cur = []
+            continue
+        if stripped.startswith("#") and not in_comment:
+            if cur:
+                blocks.append(cur)
+                cur = []
+            continue
+        if not in_comment and cur and RULE_START_RE.match(raw):
+            blocks.append(cur)
+            cur = [raw]
+        else:
+            cur.append(raw)
+        if "<!--" in stripped:
+            in_comment = True
+        if "-->" in stripped:
+            in_comment = False
+            if any("<!--" in ln and "why:" in ln.lower() for ln in cur):
+                blocks.append(cur)
+                cur = []
+    if cur:
+        blocks.append(cur)
+
+    rule_count = 0
+    instruction_count = 0
+    for block in blocks:
+        block_text = "\n".join(block)
+        clean_text = re.sub(r"<!--.*?-->", "", block_text, flags=re.DOTALL).strip()
+        if not clean_text:
+            continue
+        rule_count += 1
+        if not AGENTS_WHY_RE.search(block_text):
+            report.error(
+                "AGENTS.md",
+                f"rule missing inline '<!-- why: ... -->' comment: {clean_text.splitlines()[0][:60]!r}",
+            )
+        clauses = [c.strip() for c in CLAUSE_SPLIT_RE.split(clean_text) if c.strip()]
+        instruction_count += max(1, len(clauses))
+
+    if instruction_count >= max_instructions:
+        report.error(
+            "AGENTS.md",
+            f"instruction budget exceeded: {instruction_count} instructions (hard ceiling < {max_instructions})",
+        )
+    elif instruction_count >= int(max_instructions * 0.85):
+        report.warning(
+            "AGENTS.md",
+            f"instruction count {instruction_count} is nearing hard ceiling {max_instructions}",
+        )
+    return instruction_count, rule_count
+
+
 def check_structure(root: Path, report: Report) -> None:
     for relative in REQUIRED_PATHS:
         if not (root / relative).exists():
@@ -1327,6 +1414,7 @@ def main(argv: list[str] | None = None) -> int:
         root, nodes, link_docs, report
     )
     sidecar_count, claim_count, stale_claims = validate_claims(root, nodes, report)
+    agents_instructions, agents_rules = validate_agents_budget(root, report)
 
     for path, message in sorted(report.errors):
         print(f"ERROR {path}: {message}")
@@ -1346,6 +1434,10 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"engram hygiene: {orphans} orphan(s), {duplicate_groups} duplicate "
         f"group(s), {open_conflicts} open conflict(s)"
+    )
+    print(
+        f"engram agents: {agents_instructions}/{MAX_AGENTS_INSTRUCTIONS} instructions "
+        f"({agents_rules} rule block(s))"
     )
     if stale_count:
         print(f"STALE: {stale_count} stale finding(s)")

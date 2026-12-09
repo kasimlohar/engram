@@ -27,6 +27,7 @@ related:
 
 Scope: choosing between exact Markdown navigation, local hybrid search, and graph traversal.[^brief]
 
+- [/wiki/decisions/0006-tier-5-autonomous-graph.md](/wiki/decisions/0006-tier-5-autonomous-graph.md)
 - [/wiki/decisions/0005-tier-4-governed-enterprise.md](/wiki/decisions/0005-tier-4-governed-enterprise.md)
 - [/wiki/decisions/0004-tier-3-graph-temporal.md](/wiki/decisions/0004-tier-3-graph-temporal.md)
 - [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md)

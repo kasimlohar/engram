@@ -10,6 +10,8 @@
   "ignores": [
     "_sources/**",
     "_quarantine/**",
+    "_attestations/**",
+    "_errors/**",
     "_archive/**",
     ".neo4j/**",
     ".worktrees/**"

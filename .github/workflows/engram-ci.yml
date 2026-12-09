@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,6 +41,13 @@ jobs:
 
       - name: Verify OKF v0.2 catalog export
         run: python scripts/export_catalog.py --dry-run
+
+      - name: Run Tier 5 read-only Error Book, attestation, dreaming & eval checks
+        run: |
+          python scripts/error_book.py status
+          python scripts/attest.py verify
+          python scripts/dream.py --no-worktree --fail-on-findings
+          python eval/benchmark.py --no-metrics
 
       - name: Scan for leaked secrets with gitleaks
         uses: gitleaks/gitleaks-action@v2
@@ -93,8 +103,8 @@ jobs:
           changed = subprocess.check_output(
               ["git", "diff", "--name-only", "origin/main...HEAD"], text=True
           ).splitlines()
-          wiki_touched = [p for p in changed if p.startswith(("wiki/", "_sources/", "schema/", "AGENTS.md"))]
-          quarantine_added = [p for p in changed if p.startswith("_quarantine/") and not p.endswith(".gitkeep")]
+          wiki_touched = [p for p in changed if p.startswith(("wiki/", "_sources/", "schema/", "AGENTS.md", "_quarantine/lessons.md", "_errors/error_book.yaml"))]
+          quarantine_added = [p for p in changed if p.startswith("_quarantine/") and not p.endswith((".gitkeep", "lessons.md"))]
 
           codeowners = set()
           co_file = Path(".github/CODEOWNERS")
@@ -131,3 +141,27 @@ jobs:
               sys.exit(1)
           print("PR write gate passed (approvals:", approvals, "author_owner:", author_is_human_owner, ")")
           PY
+
+  dream-consolidation:
+    name: Scheduled offline dreaming consolidation
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: read-only-validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run isolated worktree dream consolidation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/dream.py --repair --open-pr --update-error-book

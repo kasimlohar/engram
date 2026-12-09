@@ -1,0 +1,61 @@
+{
+  "page": "/wiki/decisions/0006-tier-5-autonomous-graph.md",
+  "claims": [
+    {
+      "id": "claim-dreaming",
+      "statement": "Offline dreaming runs inside an isolated Git worktree, audits claims strictly against recorded evidence, repairs broken links/hubs, and enforces anti-Mapmaker size budgets.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L5-L9",
+      "span_sha256": "56addd8d48057b5a1e790a3530566aa98bd13187ebd8c8d79a195a04dccb15dd",
+      "status": "valid"
+    },
+    {
+      "id": "claim-error-book",
+      "statement": "Five-stage Error Book separates deterministic vs factual errors, injects scoped temporary constraints, and auto-retires rules after N clean runs.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L11-L15",
+      "span_sha256": "9f261d98526cf04b99078079c7a8290a6228a5b91ac9f19a07db10fcf81dc6b9",
+      "status": "valid"
+    },
+    {
+      "id": "claim-memguard",
+      "statement": "High-stakes egress runs parallel consensus checks, logs anomalies to _quarantine/lessons.md, quarantines implicated nodes, and logs latency and overrides.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L17-L21",
+      "span_sha256": "c46429017ca060d292ee0529afc7523e7a8ce89ad3ae18322d95990f38e7d279",
+      "status": "valid"
+    },
+    {
+      "id": "claim-attestation",
+      "statement": "OKF v0.2 Attested Computation receipts record executor.receipt, attester.resource, timestamp, and linked nodes under _attestations/ outside static wiki prose.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L23-L25",
+      "span_sha256": "9d012292ba1a078b6d57a93d3158f8d129c558fa0bf6c3d8ce473df0456d5ff7",
+      "status": "valid"
+    },
+    {
+      "id": "claim-merge-queue",
+      "statement": "Serialized merge_queue.sh enforces single-writer partitioning and runs lock -> rebase -> validate + write_gate -> fast-forward/merge -> unlock.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L27-L30",
+      "span_sha256": "d24b00558550e32a0bf5bfc251bde6a339142dbbf218fa21c72fcc9dfe424146",
+      "status": "valid"
+    },
+    {
+      "id": "claim-benchmark-and-budget",
+      "statement": "Continuous benchmark compares full engram against grep and Decomposition-RAG controls while validate.py guards AGENTS.md strictly below 150 instructions.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-5-autonomous-graph.md#L32-L37",
+      "span_sha256": "f6b2aa4a62f1fd7b16be5adc6cd364f0a4c2227ba41681c5a24a9d7d0d53e746",
+      "status": "valid"
+    },
+    {
+      "id": "claim-research-evidence",
+      "statement": "Empirical research anchors dreaming against recorded evidence and LLM-Wiki Error Book closed-loop learning.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L414-L454",
+      "span_sha256": "8161edb9ad6b028749ba0c704f639031d912db95957f3fdb35c428cab186852c",
+      "status": "valid"
+    }
+  ]
+}
