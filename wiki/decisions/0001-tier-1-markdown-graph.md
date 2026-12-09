@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Adopt a Tier 1 plain-Markdown knowledge graph for engram"
-status: stable
+status: deprecated
 generated:
   by: claude-code
   at: 2026-12-09T10:41:33Z
@@ -17,6 +17,11 @@ related:
 ---
 
 # Adopt a Tier 1 plain-Markdown knowledge graph for engram
+
+> Superseded by
+> [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md).
+> The Markdown source of truth and provenance rules below still apply; the
+> retrieval layer now adds a disposable local index.
 
 ## Context
 

@@ -9,15 +9,22 @@ Checks:
    resolves to a file inside engram/.
 4. Every sources[].sha256 matches the current hash of its /_sources/ file.
 5. Every page past stale_after is reported as STALE and fails the run.
+6. Every wiki/ page with zero incoming bundle links or typed edges is
+   reported as an orphan.
+7. Candidate duplicate wiki/ pages are reported when normalized filenames,
+   titles, or aliases collide.
+8. Open `> CONFLICT:` callouts without a `Resolution:` line are reported.
 
 Zero third-party dependencies. Exits 0 only when no errors are found.
 Warnings (empty source lists, unused sources, non-bundle relative links,
-duplicate edge targets, non-Markdown edge targets) do not fail the run.
+duplicate edge targets, non-Markdown edge targets, and hygiene findings) do
+not fail the run.
 
 Scope notes:
 - Link checks cover research/, wiki/, AGENTS.md, and log.md. _sources/ is
   immutable raw input (arbitrary links allowed) and _archive/ is historical.
 - Frontmatter and staleness checks cover research/ and wiki/ only.
+- Hygiene checks cover canonical pages under wiki/ only.
 """
 
 from __future__ import annotations
@@ -45,9 +52,12 @@ REQUIRED_PATHS = (
     "wiki/concepts",
     "wiki/entities",
     "wiki/decisions",
+    "wiki/mocs",
     "_archive",
     "scripts",
     "scripts/validate.py",
+    "scripts/reindex.sh",
+    "scripts/git-hooks/post-commit",
     "AGENTS.md",
     "log.md",
 )
@@ -63,6 +73,13 @@ FENCED_CODE_RE = re.compile(r"(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$")
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+NORMALIZE_RE = re.compile(r"[^a-z0-9]+")
+CONFLICT_RE = re.compile(
+    r"^\s*>\s*(?:\*\*)?CONFLICT:(?:\*\*)?\s*(.*)$", re.IGNORECASE
+)
+RESOLUTION_RE = re.compile(
+    r"^\s*>\s*(?:\*\*)?(?:RESOLUTION|RESOLVED)(?:\*\*)?\s*:", re.IGNORECASE
+)
 
 
 class YamlError(ValueError):
@@ -576,6 +593,212 @@ def validate_links(path: Path, root: Path, report: Report) -> int:
     return count
 
 
+def read_frontmatter(path: Path) -> dict[str, object] | None:
+    """Best-effort frontmatter read for graph checks.
+
+    Parse errors are reported by validate_node; hygiene passes skip malformed
+    pages rather than emitting the same failure twice.
+    """
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return None
+    yaml_text, _ = split_frontmatter(text)
+    if yaml_text is None:
+        return None
+    try:
+        parsed = parse_yaml(yaml_text)
+    except YamlError:
+        return None
+    return parsed
+
+
+def wiki_page_set(root: Path, nodes: list[Path]) -> set[Path]:
+    wiki_root = (root / "wiki").resolve()
+    pages: set[Path] = set()
+    for path in nodes:
+        resolved = path.resolve()
+        try:
+            resolved.relative_to(wiki_root)
+        except ValueError:
+            continue
+        pages.add(resolved)
+    return pages
+
+
+def collect_incoming(
+    root: Path, nodes: list[Path], link_docs: list[Path]
+) -> dict[Path, int]:
+    """Count incoming bundle links and typed edges for each wiki page."""
+    incoming = {page: 0 for page in wiki_page_set(root, nodes)}
+
+    for doc in link_docs:
+        try:
+            text = doc.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            continue
+        source = doc.resolve()
+        for match in LINK_RE.finditer(strip_code(text)):
+            destination = match.group(1).strip()
+            if destination.startswith("<") and destination.endswith(">"):
+                destination = destination[1:-1].strip()
+            if (
+                not destination
+                or destination.startswith("#")
+                or destination.startswith("//")
+                or SCHEME_RE.match(destination)
+                or not destination.startswith("/")
+            ):
+                continue
+            target, path_error = resolve_bundle_path(root, destination)
+            if path_error is not None or target is None or not target.is_file():
+                continue
+            resolved = target.resolve()
+            if resolved in incoming and resolved != source:
+                incoming[resolved] += 1
+
+    for node in nodes:
+        frontmatter = read_frontmatter(node)
+        if frontmatter is None:
+            continue
+        source = node.resolve()
+        for field in EDGE_FIELDS:
+            targets = frontmatter.get(field)
+            if not isinstance(targets, list):
+                continue
+            for target in targets:
+                if not isinstance(target, str) or not target.strip().startswith("/"):
+                    continue
+                resolved, path_error = resolve_bundle_path(root, target.strip())
+                if (
+                    path_error is None
+                    and resolved is not None
+                    and resolved.is_file()
+                    and resolved.resolve() in incoming
+                    and resolved.resolve() != source
+                ):
+                    incoming[resolved.resolve()] += 1
+
+    return incoming
+
+
+def identity_keys(path: Path, frontmatter: dict[str, object]) -> dict[str, set[str]]:
+    """Normalized filename, title, and alias keys for duplicate candidates."""
+    keys: dict[str, set[str]] = {}
+
+    def add(value: object, reason: str) -> None:
+        if not isinstance(value, str):
+            return
+        key = NORMALIZE_RE.sub("", value.casefold())
+        if len(key) >= 4:
+            keys.setdefault(key, set()).add(reason)
+
+    add(path.stem, "filename")
+    add(frontmatter.get("title"), "title")
+    aliases = frontmatter.get("aliases")
+    if isinstance(aliases, str):
+        add(aliases, "alias")
+    elif isinstance(aliases, list):
+        for alias in aliases:
+            add(alias, "alias")
+    return keys
+
+
+def validate_conflicts(path: Path, root: Path, report: Report) -> int:
+    """Report CONFLICT callouts that do not carry a Resolution: line."""
+    rel = relpath(path, root)
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return 0
+    yaml_text, body = split_frontmatter(text)
+    if yaml_text is None:
+        return 0
+
+    line_offset = text[: len(text) - len(body)].count("\n")
+    lines = body.splitlines()
+    count = 0
+    in_fence = False
+    index = 0
+    while index < len(lines):
+        stripped = lines[index].lstrip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            index += 1
+            continue
+        if in_fence:
+            index += 1
+            continue
+
+        match = CONFLICT_RE.match(lines[index])
+        if match is None:
+            index += 1
+            continue
+
+        block = [lines[index]]
+        end = index + 1
+        while end < len(lines) and lines[end].lstrip().startswith(">"):
+            block.append(lines[end])
+            end += 1
+
+        if not any(RESOLUTION_RE.match(line) for line in block):
+            detail = match.group(1).strip() or "(no description)"
+            if len(detail) > 100:
+                detail = detail[:97] + "..."
+            report.warning(
+                rel,
+                f"open CONFLICT at line {line_offset + index + 1}: {detail}",
+            )
+            count += 1
+        index = end
+    return count
+
+
+def validate_hygiene(
+    root: Path, nodes: list[Path], link_docs: list[Path], report: Report
+) -> tuple[int, int, int]:
+    """Report orphans, duplicate candidates, and unresolved conflicts."""
+    incoming = collect_incoming(root, nodes, link_docs)
+
+    orphan_count = 0
+    for page in sorted(incoming, key=lambda path: relpath(path, root)):
+        if incoming[page] == 0:
+            orphan_count += 1
+            report.warning(
+                relpath(page, root),
+                "orphan page: no incoming bundle link or typed edge",
+            )
+
+    groups: dict[str, dict[str, set[str]]] = {}
+    for page in sorted(incoming, key=lambda path: relpath(path, root)):
+        frontmatter = read_frontmatter(page)
+        if frontmatter is None:
+            continue
+        rel = relpath(page, root)
+        for key, reasons in identity_keys(page, frontmatter).items():
+            groups.setdefault(key, {})[rel] = reasons
+
+    duplicate_groups = 0
+    for key in sorted(groups):
+        pages = groups[key]
+        if len(pages) < 2:
+            continue
+        duplicate_groups += 1
+        details = "; ".join(
+            f"{rel} ({', '.join(sorted(reasons))})"
+            for rel, reasons in sorted(pages.items())
+        )
+        report.warning(
+            "(hygiene)", f"duplicate candidate {key!r}: {details}"
+        )
+
+    conflict_count = 0
+    for page in sorted(incoming, key=lambda path: relpath(path, root)):
+        conflict_count += validate_conflicts(page, root, report)
+
+    return orphan_count, duplicate_groups, conflict_count
+
+
 def iter_nodes(root: Path):
     for directory in NODE_DIRS:
         base = root / directory
@@ -652,6 +875,10 @@ def main(argv: list[str] | None = None) -> int:
     for path in link_docs:
         link_count += validate_links(path, root, report)
 
+    orphans, duplicate_groups, open_conflicts = validate_hygiene(
+        root, nodes, link_docs, report
+    )
+
     for path, message in sorted(report.errors):
         print(f"ERROR {path}: {message}")
     for path, message in sorted(report.warnings):
@@ -662,6 +889,10 @@ def main(argv: list[str] | None = None) -> int:
         f"engram validation: {len(nodes)} node(s), {len(link_docs)} link document(s), "
         f"{link_count} bundle link(s), {edge_refs} typed edge(s), "
         f"{source_refs} source reference(s)"
+    )
+    print(
+        f"engram hygiene: {orphans} orphan(s), {duplicate_groups} duplicate "
+        f"group(s), {open_conflicts} open conflict(s)"
     )
     if stale_count:
         print(f"STALE: {stale_count} page(s) past stale_after")

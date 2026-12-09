@@ -65,3 +65,56 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
   0 warnings.
 - Negative test: a missing `related` target and a non-bundle `depends_on`
   target both failed as expected.
+
+## 2026-12-09T12:08:43Z — ingest
+
+- Preserved the Tier 2 upgrade brief verbatim as
+  [2026-12-09-tier-2-hybrid-retrieval.md](/_sources/2026-12-09-tier-2-hybrid-retrieval.md).
+- SHA-256: `00f4569cafaa6b7e59f4953717d6e040d5a1e72d9ee6f17ac4514388bc520ca6`.
+
+## 2026-12-09T12:09:30Z — canonicalize
+
+- Added [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md),
+  which supersedes the Tier 1 retrieval decision while keeping Markdown canonical.
+- Added domain MOCs at
+  [/wiki/mocs/memory-design.md](/wiki/mocs/memory-design.md),
+  [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md),
+  and [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md).
+- Marked [/wiki/decisions/0001-tier-1-markdown-graph.md](/wiki/decisions/0001-tier-1-markdown-graph.md)
+  `deprecated` and extended
+  [/wiki/decisions/0002-validator-gate.md](/wiki/decisions/0002-validator-gate.md)
+  with the new hygiene checks.
+
+## 2026-12-09T12:10:15Z — validator
+
+- Extended `scripts/validate.py` to report orphan wiki pages, normalized
+  filename/title/alias duplicate candidates, and unresolved `> CONFLICT:`
+  callouts. Hygiene findings are warnings; schema, link, edge, hash, and
+  staleness failures still fail the run.
+- Added `wiki/mocs`, `scripts/reindex.sh`, and the tracked hook to the required
+  structure. Temporary negative fixture produced 2 orphans, 1 duplicate group,
+  and 1 open conflict as expected.
+
+## 2026-12-09T12:11:00Z — tier 2
+
+- Installed `qmd` 2.9.0, added the `engram` collection with context labels for
+  `wiki/`, `research/`, and `_sources/`, and embedded 81 chunks from 14
+  Markdown files.
+- Added `scripts/reindex.sh`, a versioned `scripts/git-hooks/post-commit`
+  (enabled with `core.hooksPath`), and `.mcp.json` for the local HTTP MCP
+  endpoint.
+- Added SQLite, `.qmd/`, cache, and `node_modules/` ignore rules.
+
+## 2026-12-09T12:12:00Z — audit
+
+- Ran `python scripts/validate.py`: **PASS** — 10 nodes, 12 link documents,
+  42 bundle links, 29 typed edges, 11 source references, 0 orphans,
+  0 duplicate groups, 0 open conflicts, 0 errors, 0 warnings.
+- Ran `qmd search "21.2x" -c engram`: top hit
+  `qmd://engram/wiki/concepts/token-economics.md`.
+- Ran a structured paraphrased `qmd query` with `lex` + `vec`: top hits were
+  the validator decision, the Tier 1 decision, and source-hash provenance.
+  `--no-rerank` was used; the expansion/rerank model download did not finish on
+  this host.
+- Verified `http://127.0.0.1:8181/health` returns `ok` and `git status` shows no
+  SQLite or cache files.

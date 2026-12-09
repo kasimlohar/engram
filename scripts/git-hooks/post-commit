@@ -1,0 +1,35 @@
+#!/bin/sh
+# Reindex the disposable qmd index after commits that touch this bundle.
+#
+# Git runs this after the commit exists, so failures are reported but never
+# block or undo the commit. Set QMD_SKIP_REINDEX=1 to skip a run.
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+
+# Inside a larger repository, only a commit touching engram/ should reindex.
+if [ -d "$repo_root/engram/wiki" ]; then
+    scope="engram/"
+else
+    scope="."
+fi
+
+changed=$(git diff-tree --no-commit-id --name-only -r --root HEAD -- "$scope")
+[ -n "$changed" ] || exit 0
+
+[ "${QMD_SKIP_REINDEX:-0}" = "1" ] && exit 0
+
+reindex="$repo_root/scripts/reindex.sh"
+if [ ! -f "$reindex" ]; then
+    echo "qmd: reindex script not found: $reindex" >&2
+    exit 0
+fi
+
+log="$repo_root/.git/qmd-reindex.log"
+if sh "$reindex" >>"$log" 2>&1; then
+    echo "qmd: index refreshed (log: $log)"
+else
+    echo "qmd: reindex failed; see $log" >&2
+fi
+
+exit 0

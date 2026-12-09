@@ -1,6 +1,11 @@
 # Normalize scripts and pages for clean diffs.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.json text eol=lf
 *.py text eol=lf
+*.sh text eol=lf
 *.md text eol=lf
+scripts/git-hooks/* text eol=lf
 
 # Immutable evidence is SHA-256 checked; keep the exact bytes.
 # This pattern must stay last so it overrides the *.md rule above,
