@@ -100,8 +100,24 @@ links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
   `scripts/compile_schema.py` and log operational metrics to `metrics.jsonl`.
   <!-- why: formal LinkML/JSON Schema prevents vocabulary drift and tracks cost/staleness/quarantines. -->
 
+## Tier 5 autonomous consolidation & active defense
+
+- **Evidence-anchored dreaming:** Run `scripts/dream.py` in isolated worktrees
+  for PR review; never alter claims on plausibility or exceed Mapmaker budgets.
+  <!-- why: offline audits decay prose only against recorded evidence and stop wiki bloat; retire_when: human-only curation replaces automation. -->
+- **Error Book loop:** Log recurring failures in `_errors/error_book.yaml` via
+  `scripts/error_book.py`, inject scoped rules, and retire cleanly after N runs.
+  <!-- why: closed-loop constraints prevent repeat errors without permanent prompt bloat; retire_when: failure class reaches zero recurrence. -->
+- **High-stakes consensus & attestation:** Pass `--high-stakes` in
+  `scripts/egress.py` for sensitive queries and store `Attested Computation`
+  receipts via `scripts/attest.py` under `_attestations/`, never inside `wiki/`.
+  <!-- why: parallel path checks stop dormant MINJA injections and keep runtime proofs out of static prose; retire_when: single-user offline use only. -->
+- **Serialized merge queue & ROI eval:** Integrate concurrent worktrees only via
+  `scripts/merge_queue.sh` and benchmark regularly with `eval/benchmark.py`.
+  <!-- why: queue locks prevent merge races on shared tables while controls measure net ROI vs grep/RAG; retire_when: single-writer commits only. -->
+
 ## Rule hygiene
 
-Every rule above carries an inline why comment. When a rule stops earning its
-cost, cite the reason it was added, then delete or replace it in the same change.
-<!-- why: unexplained rules become cargo cult and can never be pruned safely. -->
+Keep this file under 150 instructions; every rule carries an inline why comment
+and optional retirement condition. Retire rules cleanly once validated unnecessary.
+<!-- why: empirical instruction ceilings prevent catastrophic remembering and silent prompt decay. -->

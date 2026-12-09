@@ -1,0 +1,209 @@
+version: 1
+corpus: engram
+tasks:
+  - id: SF-01
+    category: single_fact
+    query: "On what date was Google Cloud OKF v0.2 released?"
+    expected_facts:
+      - "24 July 2026"
+      - "v0.2"
+    expected_nodes:
+      - "/wiki/entities/open-knowledge-format.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: SF-02
+    category: single_fact
+    query: "What were OpenWiki's supported claim rate and hallucination rate with source-hash grounding?"
+    expected_facts:
+      - "97.8%"
+      - "0%"
+    expected_nodes:
+      - "/wiki/concepts/source-hash-provenance.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: SF-03
+    category: single_fact
+    query: "What query-token multiplier did a 30-turn tool-using wiki agent incur vs single-round RAG?"
+    expected_facts:
+      - "21.2x"
+      - "127,028"
+    expected_nodes:
+      - "/wiki/concepts/token-economics.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: SF-04
+    category: single_fact
+    query: "What accuracy did grep and OpenWiki achieve on LangChain's 111 single-passage insurance lookups?"
+    expected_facts:
+      - "0.84"
+      - "0.83"
+    expected_nodes:
+      - "/wiki/concepts/token-economics.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: SF-05
+    category: single_fact
+    query: "How many interconnected pages can frontier models reliably update in one ingestion pass?"
+    expected_facts:
+      - "10-15"
+    expected_nodes:
+      - "/wiki/concepts/compilation-first-memory.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: SF-06
+    category: single_fact
+    query: "How much F1 did removing link traversal cost LLM-Wiki on multi-hop QA?"
+    expected_facts:
+      - "11.7"
+      - "13.8"
+    expected_nodes:
+      - "/wiki/concepts/compilation-first-memory.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: MH-01
+    category: multi_hop
+    query: "Trace the dependency chain from Tier 4 governed enterprise down to provenance and validator gates."
+    expected_facts:
+      - "0004-tier-3-graph-temporal.md"
+      - "0002-validator-gate.md"
+      - "source-hash-provenance.md"
+    expected_nodes:
+      - "/wiki/decisions/0005-tier-4-governed-enterprise.md"
+      - "/wiki/decisions/0004-tier-3-graph-temporal.md"
+      - "/wiki/decisions/0002-validator-gate.md"
+      - "/wiki/concepts/source-hash-provenance.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-4-governed-enterprise.md"
+      - "/_sources/2026-12-09-tier-3-graph-temporal.md"
+  - id: MH-02
+    category: multi_hop
+    query: "Which entity defines code-enforced RBAC for Tier 4 and what dependencies link it to LinkML validation?"
+    expected_facts:
+      - "enterprise-rbac-policy.md"
+      - "engram-admin"
+      - "validate.py"
+    expected_nodes:
+      - "/wiki/entities/enterprise-rbac-policy.md"
+      - "/wiki/decisions/0005-tier-4-governed-enterprise.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-4-governed-enterprise.md"
+  - id: MH-03
+    category: multi_hop
+    query: "How do compilation-first memory and token economics explain when to prefer grep vs compiled graphs?"
+    expected_facts:
+      - "0.10"
+      - "0.52"
+      - "21.2x"
+    expected_nodes:
+      - "/wiki/concepts/compilation-first-memory.md"
+      - "/wiki/concepts/token-economics.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: MH-04
+    category: multi_hop
+    query: "Connect OKF v0.2 provenance fields with the validator gate and Neo4j graph projection."
+    expected_facts:
+      - "stale_after"
+      - "sha256"
+      - "Neo4j"
+    expected_nodes:
+      - "/wiki/entities/open-knowledge-format.md"
+      - "/wiki/concepts/source-hash-provenance.md"
+      - "/wiki/decisions/0002-validator-gate.md"
+      - "/wiki/decisions/0004-tier-3-graph-temporal.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: MH-05
+    category: multi_hop
+    query: "How does Tier 4 connect ingress sanitization flags to the 5-stage write gate and quarantine?"
+    expected_facts:
+      - "ingress.py"
+      - "write_gate.py"
+      - "_quarantine"
+    expected_nodes:
+      - "/wiki/decisions/0005-tier-4-governed-enterprise.md"
+      - "/wiki/entities/enterprise-rbac-policy.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-4-governed-enterprise.md"
+  - id: MH-06
+    category: multi_hop
+    query: "How does hybrid retrieval in Tier 2 depend on the validator gate and inform Tier 3 graph queries?"
+    expected_facts:
+      - "qmd"
+      - "0002-validator-gate.md"
+      - "graph_query.py"
+    expected_nodes:
+      - "/wiki/decisions/0003-tier-2-hybrid-retrieval.md"
+      - "/wiki/decisions/0002-validator-gate.md"
+      - "/wiki/decisions/0004-tier-3-graph-temporal.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-2-hybrid-retrieval.md"
+      - "/_sources/2026-12-09-tier-3-graph-temporal.md"
+  - id: CT-01
+    category: contradiction_temporal
+    query: "Which retrieval decision superseded ADR 0001 and when did the supersession become valid?"
+    expected_facts:
+      - "0003-tier-2-hybrid-retrieval.md"
+      - "deprecated"
+      - "2026-12-09T12:09:30Z"
+    expected_nodes:
+      - "/wiki/decisions/0003-tier-2-hybrid-retrieval.md"
+      - "/wiki/decisions/0001-tier-1-markdown-graph.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-2-hybrid-retrieval.md"
+  - id: CT-02
+    category: contradiction_temporal
+    query: "Was native grep-only retrieval ruled out or kept active after Tier 2?"
+    expected_facts:
+      - "deprecated"
+      - "fallback"
+      - "qmd"
+    expected_nodes:
+      - "/wiki/decisions/0001-tier-1-markdown-graph.md"
+      - "/wiki/decisions/0003-tier-2-hybrid-retrieval.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-2-hybrid-retrieval.md"
+  - id: CT-03
+    category: contradiction_temporal
+    query: "What happens if an _sources file byte changes and conflicts with a canonical claim?"
+    expected_facts:
+      - "suspect"
+      - "never"
+      - "provenance"
+    expected_nodes:
+      - "/wiki/concepts/source-hash-provenance.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: CT-04
+    category: contradiction_temporal
+    query: "Why is prompt-only access control ruled out in favor of deterministic code in Tier 4?"
+    expected_facts:
+      - "ruled out"
+      - "deterministic"
+      - "egress.py"
+    expected_nodes:
+      - "/wiki/decisions/0005-tier-4-governed-enterprise.md"
+      - "/wiki/entities/enterprise-rbac-policy.md"
+    expected_sources:
+      - "/_sources/2026-12-09-tier-4-governed-enterprise.md"
+  - id: CT-05
+    category: contradiction_temporal
+    query: "Contrast the effect of telling models to record only failures vs giving purpose and size budgets."
+    expected_facts:
+      - "-0.234"
+      - "size budgets"
+    expected_nodes:
+      - "/wiki/concepts/compilation-first-memory.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"
+  - id: CT-06
+    category: contradiction_temporal
+    query: "When is break-even amortization reached for compiled wikis vs raw multi-document search?"
+    expected_facts:
+      - "125"
+      - "300"
+      - "100-source"
+    expected_nodes:
+      - "/wiki/concepts/token-economics.md"
+    expected_sources:
+      - "/_sources/2026-12-09-agent-markdown-kg-research.md"

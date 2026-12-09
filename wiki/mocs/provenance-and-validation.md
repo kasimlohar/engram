@@ -33,6 +33,7 @@ Scope: how engram proves where a claim came from and rejects stale or drifting p
 - [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md)
 - [/wiki/decisions/0004-tier-3-graph-temporal.md](/wiki/decisions/0004-tier-3-graph-temporal.md)
 - [/wiki/decisions/0005-tier-4-governed-enterprise.md](/wiki/decisions/0005-tier-4-governed-enterprise.md)
+- [/wiki/decisions/0006-tier-5-autonomous-graph.md](/wiki/decisions/0006-tier-5-autonomous-graph.md)
 - [/wiki/entities/enterprise-rbac-policy.md](/wiki/entities/enterprise-rbac-policy.md)
 - [/wiki/mocs/memory-design.md](/wiki/mocs/memory-design.md)
 - [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md)

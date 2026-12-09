@@ -218,3 +218,49 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
   hid `/wiki/entities/enterprise-rbac-policy.md` from `engram-reader` and wrong
   `tenant` across `read`, `qmd search`, and Neo4j `graph expand`, while
   wrapping authorized responses in random read-time nonce delimiters.
+
+## 2026-12-09T17:10:00Z — ingest
+
+- Preserved the Tier 5 upgrade brief verbatim as
+  [2026-12-09-tier-5-autonomous-graph.md](/_sources/2026-12-09-tier-5-autonomous-graph.md).
+- SHA-256: `dd40e7ed0f9780ae687993739827ace1c83e20efbdcf63789adb2a773979488f`.
+
+## 2026-12-09T17:12:00Z — canonicalize
+
+- Added [/wiki/decisions/0006-tier-5-autonomous-graph.md](/wiki/decisions/0006-tier-5-autonomous-graph.md)
+  (`status: stable`, `trust_tier: trusted`, `tenant: default`), linked it from
+  [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md),
+  [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md), and
+  [/wiki/mocs/memory-design.md](/wiki/mocs/memory-design.md), and created
+  `.claims/decisions/0006-tier-5-autonomous-graph.json` (7 source-span claims;
+  14 sidecars, 38 claims total).
+
+## 2026-12-09T17:15:00Z — tier 5 & active defense
+
+- Added offline evidence-anchored dreaming (`scripts/dream.py`), the five-stage
+  Error Book (`_errors/error_book.yaml`, `scripts/error_book.py`, integrated into
+  `scripts/ingress.py` and `scripts/dream.py`), OKF v0.2 runtime
+  `Attested Computation` receipts (`scripts/attest.py`, `_attestations/`),
+  `A-MemGuard` `--high-stakes` parallel consensus defense in `scripts/egress.py`
+  and `_quarantine/lessons.md`, serialized `scripts/merge_queue.sh`, and the
+  18-task continuous benchmark (`eval/golden_tasks.yaml`, `eval/benchmark.py`).
+- Guarded [AGENTS.md](/AGENTS.md) strictly below 150 instructions in
+  `scripts/validate.py` (`validate_agents_budget`) and added Tier 5 checks plus
+  scheduled dreaming to `.github/workflows/engram-ci.yml`.
+
+## 2026-12-09T17:24:00Z — audit
+
+- Verified `compile_schema.py --check`, `validate.py --log-metrics` (14 nodes,
+  14 `.claims/` sidecars / 38 claims / 0 stale, 0 orphans, 0 duplicate groups,
+  0 open conflicts, 58/150 `AGENTS.md` instructions, 0 errors, 0 warnings),
+  `write_gate.py --ci`, `export_catalog.py --dry-run` (13 verified OKF v0.2
+  entries), `attest.py verify` (1 receipt, 0 failures), and `error_book.py status`.
+- End-to-end checks passed: isolated worktree `dream.py` caught & repaired a
+  simulated broken link and flagged Mapmaker bloat; `merge_queue.sh` enforced
+  partition boundaries, rebased, validated, and ff-merged; Error Book completed
+  `Discover -> Constrain -> Inject -> Verify & Close`; `egress.py --high-stakes`
+  blocked a synthetic MINJA payload, logged to `_quarantine/lessons.md`, and
+  tracked FP override latency/metrics; `eval/benchmark.py` recorded 18-task
+  baseline vs plain `grep` and Decomposition-RAG (`acc=0.583`, `cite=0.833`,
+  `tok=21528`, `break_even=60.1 queries`) in `metrics.jsonl`.
+

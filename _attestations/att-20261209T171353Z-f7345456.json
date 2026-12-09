@@ -1,0 +1,23 @@
+{
+  "okf_version": "0.2",
+  "type": "Attested Computation",
+  "attestation_id": "att-20261209T171353Z-f7345456",
+  "timestamp": "2026-12-09T17:13:53Z",
+  "tenant": "default",
+  "executor": {
+    "id": "process:engram-egress",
+    "command": "egress read /wiki/decisions/0006-tier-5-autonomous-graph.md",
+    "args_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "output_sha256": "1881f057367cef8ccb8b5ce4f0836e3906c5f50a849e43831e72aab16f241387",
+    "exit_code": 0,
+    "receipt": "sha256:553cdd50ffdf7c7df6722dad730f31f02410ab360e8403970133cbf659e3ec03"
+  },
+  "attester": {
+    "id": "process:a-memguard-consensus",
+    "resource": "/scripts/egress.py"
+  },
+  "linked_nodes": [
+    "/wiki/decisions/0006-tier-5-autonomous-graph.md"
+  ],
+  "status": "attested"
+}

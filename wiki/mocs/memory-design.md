@@ -28,6 +28,7 @@ related:
 Scope: why engram compiles durable Markdown memory, and what that design costs.[^brief]
 
 - [/wiki/decisions/0001-tier-1-markdown-graph.md](/wiki/decisions/0001-tier-1-markdown-graph.md)
+- [/wiki/decisions/0006-tier-5-autonomous-graph.md](/wiki/decisions/0006-tier-5-autonomous-graph.md)
 - [/wiki/concepts/compilation-first-memory.md](/wiki/concepts/compilation-first-memory.md)
 - [/wiki/concepts/token-economics.md](/wiki/concepts/token-economics.md)
 - [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md)

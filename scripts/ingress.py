@@ -226,7 +226,17 @@ def ingest(
             cost_usd=cost_usd,
         )
 
-    return {**receipt, "wrapped_payload": wrapped}
+    from error_book import active_constraints, format_injected_prompt
+
+    constraints = active_constraints(root, scope="ingestion")
+    constraint_banner = format_injected_prompt(constraints, "ingestion")
+    full_wrapped = f"{constraint_banner}\n{wrapped}" if constraint_banner else wrapped
+
+    return {
+        **receipt,
+        "injected_constraints": [c["id"] for c in constraints],
+        "wrapped_payload": full_wrapped,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
