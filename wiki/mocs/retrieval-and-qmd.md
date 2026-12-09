@@ -18,6 +18,7 @@ related:
 
 Scope: choosing between exact Markdown navigation, local hybrid search, and graph traversal.[^brief]
 
+- [/wiki/decisions/0004-tier-3-graph-temporal.md](/wiki/decisions/0004-tier-3-graph-temporal.md)
 - [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md)
 - [/wiki/decisions/0001-tier-1-markdown-graph.md](/wiki/decisions/0001-tier-1-markdown-graph.md)
 - [/wiki/concepts/compilation-first-memory.md](/wiki/concepts/compilation-first-memory.md)

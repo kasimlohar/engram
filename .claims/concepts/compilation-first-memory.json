@@ -1,0 +1,29 @@
+{
+  "page": "/wiki/concepts/compilation-first-memory.md",
+  "claims": [
+    {
+      "id": "claim-compile-at-ingest",
+      "statement": "Compilation-first memory moves synthesis to ingestion: extract entities/claims, revise pages, flag contradictions, and commit plain text.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L55-L60",
+      "span_sha256": "8151202ebe497dec84176f77bb51514b6fda96aef8a8ab9e83b98d5014a608a6",
+      "status": "valid"
+    },
+    {
+      "id": "claim-10-15-pages-pass",
+      "statement": "Frontier models can ingest a source and update 10 to 15 linked pages in one pass without fatigue.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L72-L76",
+      "span_sha256": "dcccf1ef6a49003d8091b44340a7585f8a3db3005c22da430e4519e880e54ef4",
+      "status": "valid"
+    },
+    {
+      "id": "claim-llm-wiki-multihop",
+      "statement": "LLM-Wiki beat HippoRAG 2, LightRAG, and GraphRAG by 2.0 to 8.1 F1 points; disabling iterative link traversal dropped F1 by 11.7-13.8 points.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L510-L520",
+      "span_sha256": "a45aa9a30d34628460e4f14f35ae057181b0d5f9dd6cfdb7ed7daa983c986464",
+      "status": "valid"
+    }
+  ]
+}

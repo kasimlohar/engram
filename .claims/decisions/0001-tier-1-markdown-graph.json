@@ -1,0 +1,21 @@
+{
+  "page": "/wiki/decisions/0001-tier-1-markdown-graph.md",
+  "claims": [
+    {
+      "id": "claim-tier1-tradeoffs",
+      "statement": "Compiled wikis show parity with grep on single-fact lookups and up to 21.2x query-token multipliers under unconstrained traversal.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L34-L48",
+      "span_sha256": "aac267f2deb6f390351f4bd36a60fa32eb6668c3d04c9e2292015a16a6406711",
+      "status": "valid"
+    },
+    {
+      "id": "claim-claude-code-vector-removal",
+      "statement": "Early Claude Code builds deleted local vector-store RAG in favor of glob and grep because vector indexes drifted out of sync.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L80-L85",
+      "span_sha256": "75908121436fe95965b9a28dd95f835355c399e617e1f0c97d14cbd578b7f816",
+      "status": "valid"
+    }
+  ]
+}
