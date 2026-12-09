@@ -5,6 +5,15 @@ status: stable
 generated:
   by: claude-code
   at: 2026-12-09T05:56:00Z
+verified:
+  - by: human:kasimlohar
+    at: 2026-12-09T16:35:00Z
+trust_tier: trusted
+tenant: default
+acl:
+  - engram-reader
+  - engram-editor
+  - engram-admin
 valid_from: 2026-12-09T12:09:30Z
 stale_after: 2027-06-09
 sources:

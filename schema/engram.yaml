@@ -1,0 +1,216 @@
+id: https://w3id.org/engram/schema
+name: engram_okf
+title: "engram OKF v0.2 Governed Enterprise Schema"
+version: "0.4.0"
+license: Apache-2.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  engram: https://w3id.org/engram/schema/
+  okf: https://w3id.org/okf/
+  xsd: http://www.w3.org/2001/XMLSchema#
+default_prefix: engram
+default_range: string
+
+enums:
+  CanonicalNodeType:
+    description: "Allowed OKF node types in engram/wiki and engram/research."
+    permissible_values:
+      Concept:
+        description: "Atomic domain concept or empirical pattern."
+      Entity:
+        description: "Named specification, system, organization, or policy."
+      Decision:
+        description: "Architectural or operational decision record (ADR)."
+      MOC:
+        description: "Domain Map of Content hub note."
+      ResearchNote:
+        description: "Provisional staging synthesis under research/."
+  NodeStatus:
+    description: "OKF v0.2 document lifecycle state."
+    permissible_values:
+      draft:
+        description: "Provisional synthesis under research/."
+      stable:
+        description: "Canonical page passing validation and claims checks."
+      deprecated:
+        description: "Superseded canonical page retained for auditability."
+      archived:
+        description: "Historical snapshot moved to _archive/."
+  TrustTier:
+    description: "Governance trust tier assigned at ingress with weakest-level propagation."
+    permissible_values:
+      trusted:
+        description: "Internal maintainer, repository contract, or verified local spec."
+      semi-trusted:
+        description: "Allowlisted external vendor/academic documentation."
+      untrusted:
+        description: "External or unverified source subject to quarantine."
+  EdgePredicate:
+    description: "Closed set of typed frontmatter relationship predicates."
+    permissible_values:
+      depends_on:
+        description: "Directional dependency on another canonical node."
+      supersedes:
+        description: "Replaces an older decision or claim."
+      contradicts:
+        description: "Explicit contradiction requiring human PR resolution."
+      related:
+        description: "Non-hierarchical topical relationship."
+      same_as:
+        description: "Medium-confidence candidate entity equivalence."
+      different_from:
+        description: "Explicit non-identity assertion preventing false-positive merges."
+
+slots:
+  type:
+    range: CanonicalNodeType
+    required: true
+  title:
+    range: string
+    required: true
+  status:
+    range: NodeStatus
+    required: true
+  generated:
+    range: GeneratedMeta
+    required: true
+  verified:
+    range: VerifiedEntry
+    multivalued: true
+    required: false
+  stale_after:
+    range: string
+    required: true
+  valid_from:
+    range: string
+    required: false
+  valid_to:
+    range: string
+    required: false
+  trust_tier:
+    range: TrustTier
+    required: true
+  tenant:
+    range: string
+    required: true
+  acl:
+    range: string
+    multivalued: true
+    required: true
+  aliases:
+    range: string
+    multivalued: true
+    required: false
+  sources:
+    range: SourceRef
+    multivalued: true
+    required: true
+  depends_on:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+  supersedes:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+  contradicts:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+  related:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+  same_as:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+  different_from:
+    range: TypedEdgeTarget
+    multivalued: true
+    required: false
+
+classes:
+  GeneratedMeta:
+    description: "Producer and timestamp metadata for OKF v0.2."
+    attributes:
+      by:
+        range: string
+        required: true
+      at:
+        range: string
+        required: true
+  VerifiedEntry:
+    description: "OKF v0.2 verification attestation (human:<id> or process:<id>)."
+    attributes:
+      by:
+        range: string
+        required: true
+        pattern: "^(?:human|process):\\S+$"
+      at:
+        range: string
+        required: true
+  SourceRef:
+    description: "Provenance pointer to an immutable /_sources/ artifact."
+    attributes:
+      id:
+        range: string
+        required: true
+      resource:
+        range: string
+        required: true
+        pattern: "^/_sources/.+$"
+      sha256:
+        range: string
+        required: true
+        pattern: "^[0-9a-fA-F]{64}$"
+  TypedEdgeRef:
+    description: "Bi-temporal typed relationship object."
+    attributes:
+      target:
+        range: string
+        required: true
+        pattern: "^/.+$"
+      valid_from:
+        range: string
+        required: false
+      valid_to:
+        range: string
+        required: false
+  BaseNode:
+    description: "Base governed OKF v0.2 Markdown frontmatter contract."
+    slots:
+      - type
+      - title
+      - status
+      - generated
+      - verified
+      - stale_after
+      - valid_from
+      - valid_to
+      - trust_tier
+      - tenant
+      - acl
+      - aliases
+      - sources
+      - depends_on
+      - supersedes
+      - contradicts
+      - related
+      - same_as
+      - different_from
+  Concept:
+    is_a: BaseNode
+    description: "Canonical conceptual or empirical synthesis node."
+  Entity:
+    is_a: BaseNode
+    description: "Canonical entity, specification, or policy node."
+  Decision:
+    is_a: BaseNode
+    description: "Canonical architectural or governance decision record."
+  MOC:
+    is_a: BaseNode
+    description: "Domain Map of Content navigation hub."
+  ResearchNote:
+    is_a: BaseNode
+    description: "Provisional staging draft under research/."

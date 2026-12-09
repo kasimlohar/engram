@@ -172,3 +172,51 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
   scored High/Medium/Low synthetic pairs; `consolidate.sh` validated isolated
   worktree creation and shared-summary partition guards; `git status` shows no
   `.neo4j/`, `.worktrees/`, SQLite, or cache files.
+
+
+## 2026-12-09T16:36:00Z — ingest
+
+- Preserved the Tier 4 upgrade brief verbatim as
+  [2026-12-09-tier-4-governed-enterprise.md](/_sources/2026-12-09-tier-4-governed-enterprise.md).
+- SHA-256: `aac3a432035e7c2ec79eb607a60d12ac5f716a3b6ef0afa353fcb59ab6315e85`.
+
+## 2026-12-09T16:40:00Z — canonicalize
+
+- Added [/wiki/decisions/0005-tier-4-governed-enterprise.md](/wiki/decisions/0005-tier-4-governed-enterprise.md)
+  (`status: stable`, `trust_tier: trusted`, `tenant: default`) and restricted
+  governance entity
+  [/wiki/entities/enterprise-rbac-policy.md](/wiki/entities/enterprise-rbac-policy.md)
+  (`acl: [engram-admin]`).
+- Added governance frontmatter (`trust_tier`, `tenant`, `acl`, `verified`) across
+  all 13 canonical `wiki/` nodes, linked the new pages in
+  [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md)
+  and [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md), and
+  created 2 new `.claims/` sidecars (13 sidecars, 31 claims total).
+
+## 2026-12-09T16:45:00Z — tier 4 & governance
+
+- Formalized the LinkML ontology in `schema/engram.yaml` and compiled
+  `schema/engram.schema.json` and `schema/engram.shacl.ttl` via
+  `scripts/compile_schema.py`, plus `schema/allowlist.yaml`.
+- Added deterministic Ingress Gate (`scripts/ingress.py`), 5-Stage Write Gate &
+  Quarantine (`scripts/write_gate.py`, `_quarantine/`), code-enforced Egress
+  RBAC (`scripts/egress.py`), tenant-scoped Neo4j/qmd partitioning
+  (`scripts/sync_graph.py`, `scripts/graph_query.py`, `scripts/reindex.sh`),
+  OKF v0.2 catalog export (`scripts/export_catalog.py`), and `metrics.jsonl`
+  telemetry (`scripts/metrics.py`).
+- Added CI governance (`.github/workflows/engram-ci.yml`, `.github/CODEOWNERS`,
+  `.markdownlint-cli2.jsonc`) and updated [AGENTS.md](/AGENTS.md) (102 lines).
+
+## 2026-12-09T16:46:00Z — audit
+
+- Ran `scripts/compile_schema.py --check`, `scripts/validate.py --log-metrics`,
+  `scripts/write_gate.py --ci`, and `scripts/export_catalog.py --dry-run`:
+  **PASS** — 13 nodes, 13 `.claims/` sidecars (31 claims, 0 stale), 12 verified
+  OKF v0.2 catalog entries, 0 errors, 0 warnings.
+- Negative & RBAC tests: `ingress.py` denied `file:///etc/passwd`, sanitized and
+  flagged `untrusted` HTML-comment/zero-width/hidden-CSS/PII/secret payloads;
+  `write_gate.py` quarantined unresolved flags (Stage 1), trust-monotonicity
+  downgrade (Stage 3), and unparseable 4-eyes JSON (Stage 4); `egress.py`
+  hid `/wiki/entities/enterprise-rbac-policy.md` from `engram-reader` and wrong
+  `tenant` across `read`, `qmd search`, and Neo4j `graph expand`, while
+  wrapping authorized responses in random read-time nonce delimiters.

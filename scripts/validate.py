@@ -43,7 +43,18 @@ NODE_DIRS = ("research", "wiki")
 LINK_DIRS = ("research", "wiki")
 LINK_ROOT_DOCS = ("AGENTS.md", "log.md")
 STATUSES = {"draft", "stable", "deprecated", "archived"}
-REQUIRED_FIELDS = ("type", "title", "status", "generated", "stale_after", "sources")
+REQUIRED_FIELDS = (
+    "type",
+    "title",
+    "status",
+    "generated",
+    "stale_after",
+    "sources",
+    "trust_tier",
+    "tenant",
+    "acl",
+)
+TRUST_TIERS = {"trusted", "semi-trusted", "untrusted"}
 EDGE_FIELDS = (
     "depends_on",
     "supersedes",
@@ -56,7 +67,12 @@ CLAIMS_DIR = ".claims"
 SPAN_RE = re.compile(r"^(/[^\s#]+)#L(\d+)(?:-L(\d+))?$")
 REQUIRED_PATHS = (
     "_sources",
+    "_quarantine",
     ".claims",
+    "schema",
+    "schema/engram.yaml",
+    "schema/engram.schema.json",
+    "schema/allowlist.yaml",
     "research",
     "wiki",
     "wiki/concepts",
@@ -67,6 +83,12 @@ REQUIRED_PATHS = (
     "docker-compose.yml",
     "scripts",
     "scripts/validate.py",
+    "scripts/compile_schema.py",
+    "scripts/ingress.py",
+    "scripts/write_gate.py",
+    "scripts/egress.py",
+    "scripts/export_catalog.py",
+    "scripts/metrics.py",
     "scripts/neo4j_client.py",
     "scripts/sync_graph.py",
     "scripts/graph_query.py",
@@ -74,6 +96,7 @@ REQUIRED_PATHS = (
     "scripts/consolidate.sh",
     "scripts/reindex.sh",
     "scripts/git-hooks/post-commit",
+    ".github/workflows/engram-ci.yml",
     "AGENTS.md",
     "log.md",
 )
@@ -481,8 +504,118 @@ def validate_edges(
     return count
 
 
+def _json_type_matches(value: object, expected: str) -> bool:
+    if expected == "null":
+        return value is None
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "object":
+        return isinstance(value, dict)
+    return True
+
+
+def validate_json_schema(
+    instance: object,
+    schema: dict[str, object],
+    defs: dict[str, object],
+    loc: str = "frontmatter",
+) -> list[str]:
+    """Deterministic subset JSON Schema validator (zero third-party deps)."""
+    if "$ref" in schema:
+        ref = str(schema["$ref"])
+        if ref.startswith("#/$defs/"):
+            target = defs.get(ref[len("#/$defs/") :])
+            if isinstance(target, dict):
+                return validate_json_schema(instance, target, defs, loc)
+
+    if "oneOf" in schema and isinstance(schema["oneOf"], list):
+        branch_errors: list[list[str]] = []
+        matched = 0
+        for sub in schema["oneOf"]:
+            if isinstance(sub, dict):
+                errs = validate_json_schema(instance, sub, defs, loc)
+                if not errs:
+                    matched += 1
+                else:
+                    branch_errors.append(errs)
+        if matched == 1:
+            return []
+        if matched > 1:
+            return [f"{loc}: matched multiple oneOf branches"]
+        return [branch_errors[0][0] if branch_errors else f"{loc}: failed oneOf"]
+
+    errors: list[str] = []
+    expected_type = schema.get("type")
+    if isinstance(expected_type, str):
+        if not _json_type_matches(instance, expected_type):
+            return [f"{loc}: expected {expected_type}, got {type(instance).__name__}"]
+    elif isinstance(expected_type, list):
+        if not any(_json_type_matches(instance, t) for t in expected_type):
+            return [f"{loc}: expected one of {expected_type}, got {type(instance).__name__}"]
+
+    if "enum" in schema and isinstance(schema["enum"], list):
+        if instance not in schema["enum"]:
+            errors.append(f"{loc}: value {instance!r} not in allowed enum {schema['enum']}")
+
+    if isinstance(instance, str):
+        min_len = schema.get("minLength")
+        if isinstance(min_len, int) and len(instance) < min_len:
+            errors.append(f"{loc}: string length < {min_len}")
+        pattern = schema.get("pattern")
+        if isinstance(pattern, str) and re.fullmatch(pattern, instance) is None and re.search(pattern, instance) is None:
+            errors.append(f"{loc}: value {instance!r} does not match pattern {pattern}")
+
+    if isinstance(instance, list):
+        min_items = schema.get("minItems")
+        if isinstance(min_items, int) and len(instance) < min_items:
+            errors.append(f"{loc}: array must contain at least {min_items} item(s)")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for idx, item in enumerate(instance, start=1):
+                errors.extend(validate_json_schema(item, item_schema, defs, f"{loc}[{idx}]"))
+
+    if isinstance(instance, dict):
+        required = schema.get("required")
+        if isinstance(required, list):
+            for req in required:
+                if req not in instance:
+                    errors.append(f"{loc}: missing required schema field {req!r}")
+        props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+        addl = schema.get("additionalProperties", True)
+        for key, val in instance.items():
+            if key in props and isinstance(props[key], dict):
+                errors.extend(validate_json_schema(val, props[key], defs, f"{loc}.{key}"))
+            elif addl is False:
+                errors.append(f"{loc}: unknown schema property {key!r}")
+
+    return errors
+
+
+def load_compiled_schema(root: Path) -> dict[str, object] | None:
+    schema_path = root / "schema" / "engram.schema.json"
+    if not schema_path.is_file():
+        return None
+    try:
+        loaded = json.loads(schema_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
 def validate_node(
-    path: Path, root: Path, report: Report, now: datetime
+    path: Path,
+    root: Path,
+    report: Report,
+    now: datetime,
+    compiled_schema: dict[str, object] | None = None,
 ) -> tuple[int, int]:
     rel = relpath(path, root)
     try:
@@ -504,6 +637,21 @@ def validate_node(
     missing = [field for field in REQUIRED_FIELDS if field not in frontmatter]
     if missing:
         report.error(rel, "missing required field(s): " + ", ".join(missing))
+
+    if compiled_schema is not None:
+        defs = compiled_schema.get("$defs")
+        schema_errs = validate_json_schema(
+            frontmatter,
+            compiled_schema,
+            defs if isinstance(defs, dict) else {},
+        )
+        for err in schema_errs:
+            report.error(rel, f"SCHEMA: {err}")
+
+    if rel.startswith("wiki/") and frontmatter.get("status") == "stable":
+        v_list = frontmatter.get("verified")
+        if not isinstance(v_list, list) or not v_list:
+            report.error(rel, "canonical stable wiki/ page must include verified attestation")
 
     for field in ("type", "title"):
         value = frontmatter.get(field)
@@ -1136,6 +1284,11 @@ def main(argv: list[str] | None = None) -> int:
         "--now",
         help="ISO-8601 timestamp override for deterministic staleness checks",
     )
+    parser.add_argument(
+        "--log-metrics",
+        action="store_true",
+        help="Append claim staleness rate telemetry to metrics.jsonl",
+    )
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
@@ -1153,12 +1306,15 @@ def main(argv: list[str] | None = None) -> int:
 
     report = Report()
     check_structure(root, report)
+    compiled_schema = load_compiled_schema(root)
+    if compiled_schema is None:
+        report.error("(schema)", "missing or invalid schema/engram.schema.json")
 
     nodes = list(iter_nodes(root))
     source_refs = 0
     edge_refs = 0
     for path in nodes:
-        page_sources, page_edges = validate_node(path, root, report, now)
+        page_sources, page_edges = validate_node(path, root, report, now, compiled_schema)
         source_refs += page_sources
         edge_refs += page_edges
 
@@ -1193,6 +1349,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     if stale_count:
         print(f"STALE: {stale_count} stale finding(s)")
+
+    if args.log_metrics:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from metrics import log_metric, count_quarantined
+
+            staleness_rate = round(stale_claims / claim_count, 4) if claim_count else 0.0
+            log_metric(
+                root,
+                "claim_staleness_rate",
+                total_claims=claim_count,
+                stale_claims=stale_claims,
+                claim_staleness_rate=staleness_rate,
+                quarantined_write_count=count_quarantined(root),
+                errors=len(report.errors),
+                warnings=len(report.warnings),
+            )
+        except Exception as exc:  # pragma: no cover - telemetry never breaks gate
+            print(f"WARN  (metrics): failed to log metrics: {exc}")
 
     if report.errors:
         print(

@@ -1,0 +1,109 @@
+name: engram-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-validate:
+    name: Read-only schema, claims, security & lint gates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout bundle (read-only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify LinkML compiled schema is up to date
+        run: python scripts/compile_schema.py --check
+
+      - name: Run deterministic validator (schema, links, edges, hashes, .claims/)
+        run: python scripts/validate.py
+
+      - name: Run 5-stage write gate CI invariants
+        run: python scripts/write_gate.py --ci
+
+      - name: Verify OKF v0.2 catalog export
+        run: python scripts/export_catalog.py --dry-run
+
+      - name: Scan for leaked secrets with gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check Markdown links with lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --root-dir . "wiki/**/*.md" "research/**/*.md" "AGENTS.md" "log.md"
+          fail: true
+
+      - name: Lint Markdown with markdownlint-cli2
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: |
+            wiki/**/*.md
+            research/**/*.md
+            AGENTS.md
+            log.md
+
+  pr-write-gate:
+    name: PR governance & CODEOWNERS enforcement
+    if: github.event_name == 'pull_request'
+    needs: read-only-validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout PR head (read-only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Enforce quarantined-write and CODEOWNERS policy on wiki/ changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", "origin/main...HEAD"], text=True
+          ).splitlines()
+          wiki_touched = [p for p in changed if p.startswith(("wiki/", "_sources/", "schema/", "AGENTS.md"))]
+          quarantine_added = [p for p in changed if p.startswith("_quarantine/") and not p.endswith(".gitkeep")]
+          if quarantine_added:
+              print("Quarantined artifacts present in PR; requiring explicit human review:", quarantine_added)
+          if wiki_touched:
+              reviews_raw = subprocess.check_output(
+                  ["gh", "api", f"repos/{os.environ['REPO']}/pulls/{os.environ['PR_NUMBER']}/reviews"],
+                  text=True,
+              )
+              approvals = [
+                  r["user"]["login"]
+                  for r in json.loads(reviews_raw)
+                  if r.get("state") == "APPROVED" and r.get("user", {}).get("type") != "Bot"
+              ]
+              if not approvals:
+                  print("PR touches governed paths; awaiting human CODEOWNERS approval:", wiki_touched)
+                  sys.exit(1)
+              print("Approved by human CODEOWNER(s):", approvals)
+          PY

@@ -79,6 +79,23 @@ links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
   `index.md`, and never commit `*.sqlite`, `.qmd/`, `.neo4j/`, or `.worktrees/`.
   <!-- why: focused MOCs stay accurate and derived database state would bloat clones. -->
 
+## Tier 4 governance & security gates
+- **Ingress -> Write Gate -> Egress:** Route external inputs through
+  `scripts/ingress.py`, canonical `wiki/` writes through `scripts/write_gate.py`,
+  and agent reads/searches through `scripts/egress.py`—never read raw untrusted
+  sources directly or bypass `egress.py`.
+  <!-- why: prompt rules cannot enforce confidentiality or block smuggling; deterministic code gates must. -->
+- **Model tiering:** Use smaller/cheaper models for classification, linking, and
+  linting; reserve frontier models for cross-document synthesis and distinct
+  4-eyes review.
+  <!-- why: tiering controls compilation spend while preserving independent adversarial review. -->
+- **Human PR escalation:** Escalate `_quarantine/` rejections, `trust_tier`
+  downgrade attempts, and claim contradictions to human CODEOWNERS PR review.
+  <!-- why: unverified or conflicting inputs must never silently overwrite canonical knowledge. -->
+- **Schema & telemetry:** Compile `schema/engram.yaml` with
+  `scripts/compile_schema.py` and log operational metrics to `metrics.jsonl`.
+  <!-- why: formal LinkML/JSON Schema prevents vocabulary drift and tracks cost/staleness/quarantines. -->
+
 ## Rule hygiene
 Every rule above carries an inline why comment. When a rule stops earning its
 cost, cite the reason it was added, then delete or replace it in the same change.

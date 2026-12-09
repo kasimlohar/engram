@@ -5,6 +5,15 @@ status: deprecated
 generated:
   by: claude-code
   at: 2026-12-09T10:41:33Z
+verified:
+  - by: human:kasimlohar
+    at: 2026-12-09T16:35:00Z
+trust_tier: trusted
+tenant: default
+acl:
+  - engram-reader
+  - engram-editor
+  - engram-admin
 valid_from: 2026-12-09T10:41:33Z
 valid_to: 2026-12-09T12:09:30Z
 stale_after: 2027-06-09
