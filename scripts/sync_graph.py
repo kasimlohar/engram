@@ -179,12 +179,23 @@ def parse_document(path: Path, root: Path) -> dict[str, Any]:
             }
         )
 
+    raw_acl = fm.get("acl")
+    if isinstance(raw_acl, list):
+        acl = [str(r).strip() for r in raw_acl if isinstance(r, str) and r.strip()]
+    elif isinstance(raw_acl, str) and raw_acl.strip():
+        acl = [raw_acl.strip()]
+    else:
+        acl = []
+
     return {
         "path": bundle_path,
         "zone": zone,
         "type": str(fm.get("type") or ""),
         "title": str(fm.get("title") or path.stem),
         "status": str(fm.get("status") or ""),
+        "trust_tier": str(fm.get("trust_tier") or "untrusted"),
+        "tenant": str(fm.get("tenant") or "default"),
+        "acl": acl,
         "generated_by": str(generated.get("by") or ""),
         "generated_at": str(generated.get("at") or ""),
         "stale_after": str(fm.get("stale_after") or ""),
@@ -205,6 +216,7 @@ def ensure_schema(client: Neo4jClient) -> None:
         "CREATE CONSTRAINT engram_sec_path IF NOT EXISTS FOR (s:Section) REQUIRE s.path IS UNIQUE",
         "CREATE CONSTRAINT engram_src_path IF NOT EXISTS FOR (s:Source) REQUIRE s.path IS UNIQUE",
         "CREATE CONSTRAINT engram_res_path IF NOT EXISTS FOR (r:Resource) REQUIRE r.path IS UNIQUE",
+        "CREATE INDEX engram_doc_tenant IF NOT EXISTS FOR (d:Document) ON (d.tenant)",
     ]
     client.run_batch([(stmt, None) for stmt in constraints])
 
@@ -263,6 +275,9 @@ def sync(root: Path, client: Neo4jClient, full: bool = False) -> dict[str, int]:
                 d.type = doc.type,
                 d.title = doc.title,
                 d.status = doc.status,
+                d.trust_tier = doc.trust_tier,
+                d.tenant = doc.tenant,
+                d.acl = doc.acl,
                 d.generated_by = doc.generated_by,
                 d.generated_at = doc.generated_at,
                 d.stale_after = doc.stale_after,
@@ -281,6 +296,9 @@ def sync(root: Path, client: Neo4jClient, full: bool = False) -> dict[str, int]:
                             "type",
                             "title",
                             "status",
+                            "trust_tier",
+                            "tenant",
+                            "acl",
                             "generated_by",
                             "generated_at",
                             "stale_after",
@@ -294,6 +312,16 @@ def sync(root: Path, client: Neo4jClient, full: bool = False) -> dict[str, int]:
                 ]
             },
         )
+        # Partition Neo4j labels by tenant namespace (:Tenant_<tenant>).
+        docs_by_tenant: dict[str, list[str]] = {}
+        for doc in changed_docs:
+            t_slug = re.sub(r"[^a-zA-Z0-9_]", "_", doc["tenant"]) or "default"
+            docs_by_tenant.setdefault(t_slug, []).append(doc["path"])
+        for t_slug, paths in docs_by_tenant.items():
+            client.query(
+                f"UNWIND $paths AS p MATCH (d:Document {{path: p}}) SET d:Tenant_{t_slug}",
+                {"paths": paths},
+            )
 
         # 2. Clear previous sections and outgoing relationships for changed docs.
         changed_paths = [doc["path"] for doc in changed_docs]

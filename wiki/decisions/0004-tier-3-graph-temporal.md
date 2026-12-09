@@ -5,6 +5,15 @@ status: stable
 generated:
   by: antigravity
   at: 2026-12-09T16:25:00Z
+verified:
+  - by: human:kasimlohar
+    at: 2026-12-09T16:35:00Z
+trust_tier: trusted
+tenant: default
+acl:
+  - engram-reader
+  - engram-editor
+  - engram-admin
 valid_from: 2026-12-09T16:25:00Z
 stale_after: 2027-06-09
 sources:

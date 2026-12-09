@@ -21,10 +21,29 @@ if ! qmd collection show "$collection" >/dev/null 2>&1; then
     qmd collection add "$repo_root" --name "$collection"
 fi
 
+# Register tenant-partitioned qmd collections if wiki/tenants/<tenant> exists.
+if [ -d "$repo_root/wiki/tenants" ]; then
+    for tenant_dir in "$repo_root/wiki/tenants"/*; do
+        [ -d "$tenant_dir" ] || continue
+        tenant_name=$(basename "$tenant_dir")
+        t_col="${collection}-${tenant_name}"
+        if ! qmd collection show "$t_col" >/dev/null 2>&1; then
+            qmd collection add "$tenant_dir" --name "$t_col"
+        fi
+    done
+fi
+
 # qmd update uses the collection's recorded path; cd keeps relative paths stable.
 cd "$repo_root/.."
 qmd update
 qmd embed -c "$collection"
+if [ -d "$repo_root/wiki/tenants" ]; then
+    for tenant_dir in "$repo_root/wiki/tenants"/*; do
+        [ -d "$tenant_dir" ] || continue
+        t_col="${collection}-$(basename "$tenant_dir")"
+        qmd embed -c "$t_col"
+    done
+fi
 
 if [ "${NEO4J_SKIP_SYNC:-0}" != "1" ]; then
     py_bin=""

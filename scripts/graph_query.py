@@ -68,21 +68,40 @@ def check_bounds(value: int, low: int, high: int, name: str) -> int:
     return value
 
 
-def _ensure_doc_exists(client: Neo4jClient, path: str) -> dict[str, Any]:
+def _rbac_clause(var: str) -> str:
+    return (
+        f"(NOT ({var}:Document) OR ("
+        f"($tenant IS NULL OR {var}.tenant = $tenant) "
+        f"AND ($roles IS NULL OR ANY(role IN coalesce({var}.acl, []) WHERE role IN $roles))"
+        f"))"
+    )
+
+
+def _ensure_doc_exists(
+    client: Neo4jClient,
+    path: str,
+    tenant: str | None = None,
+    roles: list[str] | None = None,
+) -> dict[str, Any]:
     rows = client.query(
         """
         MATCH (d:Document {path: $path})
+        WHERE ($tenant IS NULL OR d.tenant = $tenant)
+          AND ($roles IS NULL OR ANY(role IN coalesce(d.acl, []) WHERE role IN $roles))
         RETURN d.path AS path,
                coalesce(d.title, d.path) AS title,
                coalesce(d.type, '') AS type,
                coalesce(d.status, '') AS status,
+               coalesce(d.trust_tier, '') AS trust_tier,
+               coalesce(d.tenant, 'default') AS tenant,
+               coalesce(d.acl, []) AS acl,
                d.valid_from AS valid_from,
                d.valid_to AS valid_to
         """,
-        {"path": path},
+        {"path": path, "tenant": tenant, "roles": roles},
     )
     if not rows:
-        raise LookupError(f"Document not found in Neo4j: {path}")
+        raise LookupError(f"Document not found or access denied in Neo4j: {path}")
     return rows[0]
 
 
@@ -92,17 +111,21 @@ def run_expand(
     edge_types: list[str],
     hops: int,
     limit: int,
+    tenant: str | None = None,
+    roles: list[str] | None = None,
 ) -> dict[str, Any]:
     path = normalize_bundle_path(path)
     hops = check_bounds(hops, 1, MAX_HOPS, "--hops")
     limit = check_bounds(limit, 1, MAX_LIMIT, "--limit")
-    anchor = _ensure_doc_exists(client, path)
+    anchor = _ensure_doc_exists(client, path, tenant=tenant, roles=roles)
+    node_guard = _rbac_clause("n")
 
     rows = client.query(
         f"""
         MATCH (start:Document {{path: $path}})
         MATCH p = (start)-[rels*1..{hops}]-(neighbor)
         WHERE ALL(r IN rels WHERE type(r) IN $edge_types)
+          AND ALL(n IN nodes(p) WHERE {node_guard})
           AND (neighbor:Document OR neighbor:Source OR neighbor:Resource)
           AND neighbor.path <> $path
         WITH neighbor, p
@@ -113,6 +136,8 @@ def run_expand(
                coalesce(neighbor.title, neighbor.path) AS title,
                coalesce(neighbor.type, '') AS type,
                coalesce(neighbor.status, '') AS status,
+               coalesce(neighbor.trust_tier, '') AS trust_tier,
+               coalesce(neighbor.tenant, '') AS tenant,
                length(sp) AS hops,
                [r IN relationships(sp) | {{
                  type: type(r),
@@ -124,7 +149,13 @@ def run_expand(
         ORDER BY hops ASC, path ASC
         LIMIT $limit
         """,
-        {"path": path, "edge_types": edge_types, "limit": limit},
+        {
+            "path": path,
+            "edge_types": edge_types,
+            "limit": limit,
+            "tenant": tenant,
+            "roles": roles,
+        },
     )
     return {
         "anchor": anchor,
@@ -142,18 +173,23 @@ def run_path(
     path_b: str,
     edge_types: list[str],
     max_hops: int,
+    tenant: str | None = None,
+    roles: list[str] | None = None,
 ) -> dict[str, Any]:
     path_a = normalize_bundle_path(path_a)
     path_b = normalize_bundle_path(path_b)
     max_hops = check_bounds(max_hops, 1, MAX_PATH_HOPS, "--max-hops")
-    _ensure_doc_exists(client, path_a)
+    _ensure_doc_exists(client, path_a, tenant=tenant, roles=roles)
+    node_guard = _rbac_clause("n")
 
     rows = client.query(
         f"""
         MATCH (a:Document {{path: $a}}), (b {{path: $b}})
-        WHERE b:Document OR b:Source OR b:Resource
+        WHERE (b:Document OR b:Source OR b:Resource)
+          AND { _rbac_clause('b') }
         MATCH p = shortestPath((a)-[r*1..{max_hops}]-(b))
         WHERE ALL(rel IN r WHERE type(rel) IN $edge_types)
+          AND ALL(n IN nodes(p) WHERE {node_guard})
         RETURN [n IN nodes(p) | {{
                  path: n.path,
                  title: coalesce(n.title, n.path),
@@ -169,7 +205,13 @@ def run_path(
                length(p) AS hops
         LIMIT 1
         """,
-        {"a": path_a, "b": path_b, "edge_types": edge_types},
+        {
+            "a": path_a,
+            "b": path_b,
+            "edge_types": edge_types,
+            "tenant": tenant,
+            "roles": roles,
+        },
     )
     if not rows:
         return {
@@ -202,6 +244,8 @@ def run_as_of(
     edge_types: list[str],
     hops: int,
     limit: int,
+    tenant: str | None = None,
+    roles: list[str] | None = None,
 ) -> dict[str, Any]:
     path = normalize_bundle_path(path)
     hops = check_bounds(hops, 1, MAX_HOPS, "--hops")
@@ -211,7 +255,7 @@ def run_as_of(
         raise ValueError(f"Invalid ISO-8601 date/timestamp: {iso_date!r}")
     as_of_iso = parsed_dt.isoformat().replace("+00:00", "Z")
 
-    anchor = _ensure_doc_exists(client, path)
+    anchor = _ensure_doc_exists(client, path, tenant=tenant, roles=roles)
     anchor_status_rows = client.query(
         """
         MATCH (d:Document {path: $path})
@@ -221,6 +265,7 @@ def run_as_of(
         {"path": path, "as_of": as_of_iso},
     )
     anchor_active = bool(anchor_status_rows and anchor_status_rows[0]["active"])
+    node_guard = _rbac_clause("n")
 
     rows = client.query(
         f"""
@@ -236,6 +281,7 @@ def run_as_of(
           AND ALL(n IN nodes(p) WHERE
                 (n.valid_from IS NULL OR datetime(n.valid_from) <= datetime($as_of))
                 AND (n.valid_to IS NULL OR datetime(n.valid_to) > datetime($as_of))
+                AND {node_guard}
               )
           AND (neighbor:Document OR neighbor:Source OR neighbor:Resource)
           AND neighbor.path <> $path
@@ -260,7 +306,14 @@ def run_as_of(
         ORDER BY hops ASC, path ASC
         LIMIT $limit
         """,
-        {"path": path, "as_of": as_of_iso, "edge_types": edge_types, "limit": limit},
+        {
+            "path": path,
+            "as_of": as_of_iso,
+            "edge_types": edge_types,
+            "limit": limit,
+            "tenant": tenant,
+            "roles": roles,
+        },
     )
     return {
         "anchor": {**anchor, "active_as_of": anchor_active},
@@ -273,11 +326,18 @@ def run_as_of(
     }
 
 
-def run_analytics(client: Neo4jClient, top: int = 10) -> dict[str, Any]:
+def run_analytics(
+    client: Neo4jClient,
+    top: int = 10,
+    tenant: str | None = None,
+    roles: list[str] | None = None,
+) -> dict[str, Any]:
     top = check_bounds(top, 1, 50, "--top")
     docs = client.query(
         """
         MATCH (d:Document)
+        WHERE ($tenant IS NULL OR d.tenant = $tenant)
+          AND ($roles IS NULL OR ANY(role IN coalesce(d.acl, []) WHERE role IN $roles))
         RETURN d.path AS path,
                coalesce(d.title, d.path) AS title,
                coalesce(d.type, '') AS type,
@@ -285,18 +345,25 @@ def run_analytics(client: Neo4jClient, top: int = 10) -> dict[str, Any]:
                d.valid_from AS valid_from,
                d.valid_to AS valid_to
         ORDER BY d.path ASC
-        """
+        """,
+        {"tenant": tenant, "roles": roles},
     )
     rels = client.query(
         """
         MATCH (a:Document)-[r]->(b:Document)
         WHERE type(r) <> 'HAS_SECTION'
+          AND ($tenant IS NULL OR (a.tenant = $tenant AND b.tenant = $tenant))
+          AND ($roles IS NULL OR (
+            ANY(role IN coalesce(a.acl, []) WHERE role IN $roles)
+            AND ANY(role IN coalesce(b.acl, []) WHERE role IN $roles)
+          ))
         RETURN a.path AS src,
                b.path AS dst,
                type(r) AS rel_type,
                r.valid_from AS valid_from,
                r.valid_to AS valid_to
-        """
+        """,
+        {"tenant": tenant, "roles": roles},
     )
 
     doc_map = {d["path"]: d for d in docs}
@@ -521,13 +588,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_ana.add_argument("--top", type=int, default=10, help="Top N hub nodes (1..50)")
     p_ana.add_argument("--json", action="store_true", help="Emit JSON")
 
+    for p_sub in (p_exp, p_path, p_asof, p_ana):
+        p_sub.add_argument("--tenant", default=None, help="Filter Document nodes by tenant")
+        p_sub.add_argument("--roles", default=None, help="Comma-separated caller ACL roles")
+
     return parser
+
+
+def _parse_roles(raw: str | None) -> list[str] | None:
+    if not raw or not raw.strip():
+        return None
+    roles = [r.strip() for r in raw.split(",") if r.strip()]
+    return roles or None
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     client = Neo4jClient()
+    tenant = args.tenant.strip() if args.tenant else None
+    roles = _parse_roles(args.roles)
 
     try:
         if args.command == "expand":
@@ -537,6 +617,8 @@ def main(argv: list[str] | None = None) -> int:
                 parse_edge_filter(args.edges),
                 args.hops,
                 args.limit,
+                tenant=tenant,
+                roles=roles,
             )
         elif args.command == "path":
             result = run_path(
@@ -545,6 +627,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.path_b,
                 parse_edge_filter(args.edges),
                 args.max_hops,
+                tenant=tenant,
+                roles=roles,
             )
         elif args.command == "as-of":
             result = run_as_of(
@@ -554,9 +638,11 @@ def main(argv: list[str] | None = None) -> int:
                 parse_edge_filter(args.edges),
                 args.hops,
                 args.limit,
+                tenant=tenant,
+                roles=roles,
             )
         elif args.command == "analytics":
-            result = run_analytics(client, args.top)
+            result = run_analytics(client, args.top, tenant=tenant, roles=roles)
         else:
             parser.error(f"Unknown command: {args.command}")
             return 2
