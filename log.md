@@ -47,3 +47,21 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
 - Ran `python engram/scripts/validate.py`: **PASS** — 6 nodes, 8 link
   documents, 16 bundle links, 6 source references, 0 errors, 0 warnings.
 - Checked typed edges manually: all `related` and `depends_on` targets resolve.
+
+## 2026-12-09T11:13:10Z — validator
+
+- Extended `scripts/validate.py` to resolve typed-edge targets for
+  `depends_on`, `supersedes`, `contradicts`, and `related`. Dangling,
+  non-bundle-relative, and non-file targets fail; duplicate and non-Markdown
+  targets warn.
+- The run summary now reports a typed-edge count.
+- Updated [/wiki/decisions/0002-validator-gate.md](/wiki/decisions/0002-validator-gate.md)
+  and [AGENTS.md](/AGENTS.md) to reflect the expanded gate.
+
+## 2026-12-09T11:13:18Z — audit
+
+- Ran `python engram/scripts/validate.py`: **PASS** — 6 nodes, 8 link
+  documents, 18 bundle links, 16 typed edges, 6 source references, 0 errors,
+  0 warnings.
+- Negative test: a missing `related` target and a non-bundle `depends_on`
+  target both failed as expected.

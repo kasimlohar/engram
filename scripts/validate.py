@@ -5,12 +5,14 @@ Checks:
 1. Every research/ and wiki/ page has parseable OKF v0.2 frontmatter with
    the required fields and valid value shapes.
 2. Every bundle-relative Markdown link resolves to a file inside engram/.
-3. Every sources[].sha256 matches the current hash of its /_sources/ file.
-4. Every page past stale_after is reported as STALE and fails the run.
+3. Every typed-edge target (depends_on, supersedes, contradicts, related)
+   resolves to a file inside engram/.
+4. Every sources[].sha256 matches the current hash of its /_sources/ file.
+5. Every page past stale_after is reported as STALE and fails the run.
 
 Zero third-party dependencies. Exits 0 only when no errors are found.
-Warnings (empty source lists, unused sources, non-bundle relative links) do
-not fail the run.
+Warnings (empty source lists, unused sources, non-bundle relative links,
+duplicate edge targets, non-Markdown edge targets) do not fail the run.
 
 Scope notes:
 - Link checks cover research/, wiki/, AGENTS.md, and log.md. _sources/ is
@@ -35,6 +37,7 @@ LINK_DIRS = ("research", "wiki")
 LINK_ROOT_DOCS = ("AGENTS.md", "log.md")
 STATUSES = {"draft", "stable", "deprecated", "archived"}
 REQUIRED_FIELDS = ("type", "title", "status", "generated", "stale_after", "sources")
+EDGE_FIELDS = ("depends_on", "supersedes", "contradicts", "related")
 REQUIRED_PATHS = (
     "_sources",
     "research",
@@ -339,25 +342,70 @@ def strip_code(text: str) -> str:
     return INLINE_CODE_RE.sub("", text)
 
 
+def validate_edges(
+    frontmatter: dict[str, object], root: Path, report: Report, rel: str
+) -> int:
+    """Check that every typed-edge target is a bundle-relative file.
+
+    Edge semantics (cycles, symmetry, contradiction resolution) are out of
+    scope; this gate only prevents dangling graph references.
+    """
+    count = 0
+    for field in EDGE_FIELDS:
+        if field not in frontmatter:
+            continue
+        targets = frontmatter[field]
+        if not isinstance(targets, list):
+            report.error(rel, f"{field} must be a list of bundle-relative paths")
+            continue
+        seen: set[str] = set()
+        for number, target in enumerate(targets, start=1):
+            prefix = f"{field}[{number}]"
+            if not isinstance(target, str) or not target.strip():
+                report.error(rel, f"{prefix} must be a non-empty bundle-relative path")
+                continue
+            target = target.strip()
+            count += 1
+            if target in seen:
+                report.warning(rel, f"{prefix} duplicates {target!r}")
+                continue
+            seen.add(target)
+            if not target.startswith("/"):
+                report.error(rel, f"{prefix} is not bundle-relative: {target!r}")
+                continue
+            resolved, path_error = resolve_bundle_path(root, target)
+            if path_error is not None:
+                report.error(rel, f"{prefix} {path_error}: {target!r}")
+            elif resolved is None or not resolved.exists():
+                report.error(rel, f"{prefix} target does not exist: {target!r}")
+            elif not resolved.is_file():
+                report.error(rel, f"{prefix} target is not a file: {target!r}")
+            elif resolved.suffix.lower() != ".md":
+                report.warning(
+                    rel, f"{prefix} target is not Markdown: {target!r}"
+                )
+    return count
+
+
 def validate_node(
     path: Path, root: Path, report: Report, now: datetime
-) -> int:
+) -> tuple[int, int]:
     rel = relpath(path, root)
     try:
         text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         report.error(rel, f"cannot read as UTF-8: {exc}")
-        return 0
+        return 0, 0
 
     yaml_text, body = split_frontmatter(text)
     if yaml_text is None:
         report.error(rel, "missing YAML frontmatter delimited by '---'")
-        return 0
+        return 0, 0
     try:
         frontmatter = parse_yaml(yaml_text)
     except YamlError as exc:
         report.error(rel, f"frontmatter parse error: {exc}")
-        return 0
+        return 0, 0
 
     missing = [field for field in REQUIRED_FIELDS if field not in frontmatter]
     if missing:
@@ -488,7 +536,8 @@ def validate_node(
                 rel, "source(s) never cited with a footnote: " + ", ".join(unused)
             )
 
-    return source_count
+    edge_count = validate_edges(frontmatter, root, report, rel)
+    return source_count, edge_count
 
 
 def validate_links(path: Path, root: Path, report: Report) -> int:
@@ -592,8 +641,11 @@ def main(argv: list[str] | None = None) -> int:
 
     nodes = list(iter_nodes(root))
     source_refs = 0
+    edge_refs = 0
     for path in nodes:
-        source_refs += validate_node(path, root, report, now)
+        page_sources, page_edges = validate_node(path, root, report, now)
+        source_refs += page_sources
+        edge_refs += page_edges
 
     link_docs = list(iter_link_docs(root))
     link_count = 0
@@ -608,7 +660,8 @@ def main(argv: list[str] | None = None) -> int:
     stale_count = sum(1 for _, message in report.errors if message.startswith("STALE:"))
     print(
         f"engram validation: {len(nodes)} node(s), {len(link_docs)} link document(s), "
-        f"{link_count} bundle link(s), {source_refs} source reference(s)"
+        f"{link_count} bundle link(s), {edge_refs} typed edge(s), "
+        f"{source_refs} source reference(s)"
     )
     if stale_count:
         print(f"STALE: {stale_count} page(s) past stale_after")

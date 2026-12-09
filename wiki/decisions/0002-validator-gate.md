@@ -43,17 +43,20 @@ before commit. The validator is deterministic, zero-dependency, and exits
 non-zero on:
 
 1. missing or invalid required frontmatter,
-2. bundle-relative links that do not resolve inside `engram/`,
-3. `sources[].sha256` values that do not match the current `_sources/` bytes,
-4. pages whose `stale_after` has passed.
+2. bundle-relative Markdown links that do not resolve inside `engram/`,
+3. typed-edge targets (`depends_on`, `supersedes`, `contradicts`, `related`)
+   that do not resolve inside `engram/`,
+4. `sources[].sha256` values that do not match the current `_sources/` bytes,
+5. pages whose `stale_after` has passed.
 
 ## Consequences
 
-- **Positive:** schema, link, hash, and freshness failures are caught before
-  they reach canonical history.
+- **Positive:** schema, link, edge, hash, and freshness failures are caught
+  before they reach canonical history.
 - **Positive:** the gate runs locally and in CI without a model call.
-- **Negative:** the validator must grow with the schema; typed edges are not
-  yet checked.
+- **Negative:** the validator checks that edge targets exist, but not
+  higher-order graph semantics such as cycles, symmetry, or contradiction
+  resolution.
 - **Guardrail:** a failing hash means stop and restore provenance, not rewrite
   the claim to match the new bytes.[^research]
 

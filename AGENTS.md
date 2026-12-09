@@ -31,7 +31,8 @@ Revise canonical claims only against evidence in `_sources/` or a failing hash
 reported by the validator. If a hash fails, treat the source as suspect, log
 the failure, and do not edit claims until provenance is restored.
 <!-- why: this is the guardrail against drift and memory poisoning. -->
-Run `python engram/scripts/validate.py` before committing.
+Run `python engram/scripts/validate.py` before committing. It gates
+frontmatter, typed-edge and link resolution, source hashes, and staleness.
 <!-- why: automated gates catch link rot, stale pages, and hash drift deterministically. -->
 
 ## Rule hygiene
