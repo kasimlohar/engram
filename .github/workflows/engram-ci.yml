@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - name: Checkout bundle (read-only)
         uses: actions/checkout@v4
@@ -81,29 +82,52 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           REPO: ${{ github.repository }}
         run: |
           python - <<'PY'
-          import json, os, subprocess, sys
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+
           changed = subprocess.check_output(
               ["git", "diff", "--name-only", "origin/main...HEAD"], text=True
           ).splitlines()
           wiki_touched = [p for p in changed if p.startswith(("wiki/", "_sources/", "schema/", "AGENTS.md"))]
           quarantine_added = [p for p in changed if p.startswith("_quarantine/") and not p.endswith(".gitkeep")]
-          if quarantine_added:
-              print("Quarantined artifacts present in PR; requiring explicit human review:", quarantine_added)
-          if wiki_touched:
-              reviews_raw = subprocess.check_output(
-                  ["gh", "api", f"repos/{os.environ['REPO']}/pulls/{os.environ['PR_NUMBER']}/reviews"],
-                  text=True,
-              )
-              approvals = [
-                  r["user"]["login"]
-                  for r in json.loads(reviews_raw)
-                  if r.get("state") == "APPROVED" and r.get("user", {}).get("type") != "Bot"
-              ]
-              if not approvals:
-                  print("PR touches governed paths; awaiting human CODEOWNERS approval:", wiki_touched)
-                  sys.exit(1)
-              print("Approved by human CODEOWNER(s):", approvals)
+
+          codeowners = set()
+          co_file = Path(".github/CODEOWNERS")
+          if co_file.is_file():
+              for line in co_file.read_text(encoding="utf-8").splitlines():
+                  line = line.strip()
+                  if line and not line.startswith("#"):
+                      codeowners.update(m.lstrip("@") for m in re.findall(r"@[A-Za-z0-9-]+", line))
+
+          reviews_raw = subprocess.check_output(
+              ["gh", "api", f"repos/{os.environ['REPO']}/pulls/{os.environ['PR_NUMBER']}/reviews"],
+              text=True,
+          )
+          approvals = [
+              r["user"]["login"]
+              for r in json.loads(reviews_raw)
+              if r.get("state") == "APPROVED"
+              and r.get("user", {}).get("type") != "Bot"
+              and (not codeowners or r["user"]["login"] in codeowners)
+          ]
+
+          if quarantine_added and not approvals:
+              print("Quarantined artifacts present in PR; requiring human CODEOWNER approval:", quarantine_added)
+              sys.exit(1)
+
+          author = os.environ.get("PR_AUTHOR", "")
+          author_is_human_owner = (
+              os.environ.get("PR_AUTHOR_TYPE") != "Bot"
+              and not author.endswith("[bot]")
+              and author in codeowners
+          )
+          if wiki_touched and not approvals and not author_is_human_owner:
+              print("PR touches governed paths; awaiting human CODEOWNERS approval:", wiki_touched)
+              sys.exit(1)
+          print("PR write gate passed (approvals:", approvals, "author_owner:", author_is_human_owner, ")")
           PY

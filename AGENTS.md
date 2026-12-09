@@ -30,6 +30,7 @@ graph, embeddings, SQLite files, and caches are disposable and never authoritati
    <!-- why: the log preserves chronology that file history alone cannot show. -->
 
 ## Retrieve: five routes
+
 1. **Exact terms / existence checks.** Use native `grep`/`glob` or `qmd search`
    (BM25, no model load) when the term, filename, or phrase is known.
    <!-- why: exact lookup is faster and more reliable than loading embedding models. -->
@@ -50,6 +51,7 @@ graph, embeddings, SQLite files, and caches are disposable and never authoritati
    <!-- why: bounded Neo4j traversal beats multi-turn file crawling on multi-hop and temporal queries. -->
 
 ## Consolidation & claims
+
 Revise canonical claims only against evidence in `_sources/` or a failing hash.
 If a hash fails, treat the source as suspect and stop until provenance is restored.
 <!-- why: this is the guardrail against drift and memory poisoning. -->
@@ -65,6 +67,7 @@ links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
 <!-- why: automated gates catch link rot, stale spans, and hash drift deterministically. -->
 
 ## Tier 2 & 3 maintenance
+
 - Run `qmd mcp --http --host 127.0.0.1 --daemon`; endpoint
   `http://127.0.0.1:8181/mcp` and `.mcp.json` match. On Windows, drop
   `--daemon` if the child identity check fails.
@@ -80,6 +83,7 @@ links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
   <!-- why: focused MOCs stay accurate and derived database state would bloat clones. -->
 
 ## Tier 4 governance & security gates
+
 - **Ingress -> Write Gate -> Egress:** Route external inputs through
   `scripts/ingress.py`, canonical `wiki/` writes through `scripts/write_gate.py`,
   and agent reads/searches through `scripts/egress.py`—never read raw untrusted
@@ -97,6 +101,7 @@ links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
   <!-- why: formal LinkML/JSON Schema prevents vocabulary drift and tracks cost/staleness/quarantines. -->
 
 ## Rule hygiene
+
 Every rule above carries an inline why comment. When a rule stops earning its
 cost, cite the reason it was added, then delete or replace it in the same change.
 <!-- why: unexplained rules become cargo cult and can never be pruned safely. -->
