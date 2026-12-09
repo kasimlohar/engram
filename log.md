@@ -118,3 +118,57 @@ Append-only. New entries go at the bottom; never edit or reorder prior entries.
   this host.
 - Verified `http://127.0.0.1:8181/health` returns `ok` and `git status` shows no
   SQLite or cache files.
+
+
+## 2026-12-09T16:15:00Z — ingest
+
+- Preserved the Tier 3 upgrade brief verbatim as
+  [2026-12-09-tier-3-graph-temporal.md](/_sources/2026-12-09-tier-3-graph-temporal.md).
+- SHA-256: `9a7c88a445c94bea0c62ce5e318473615b88ba1ba99650201057cec00475ac94`.
+
+## 2026-12-09T16:22:00Z — canonicalize
+
+- Added [/wiki/decisions/0004-tier-3-graph-temporal.md](/wiki/decisions/0004-tier-3-graph-temporal.md)
+  (`status: stable`), extending Tier 2 with a disposable Neo4j graph projection,
+  bi-temporal tracking, `.claims/` source-span verification, entity resolution,
+  and worktree-isolated consolidation.
+- Added bi-temporal `valid_from` / `valid_to` metadata to
+  [/wiki/decisions/0001-tier-1-markdown-graph.md](/wiki/decisions/0001-tier-1-markdown-graph.md)
+  and [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md),
+  and linked the new decision in
+  [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md) and
+  [/wiki/mocs/provenance-and-validation.md](/wiki/mocs/provenance-and-validation.md).
+- Created 11 `.claims/` JSON sidecar files (one per canonical `wiki/` page)
+  covering 24 claims with exact source line spans and SHA-256 hashes.
+
+## 2026-12-09T16:24:00Z — tier 3 & validator
+
+- Added `docker-compose.yml` (`neo4j:5-community`, `.neo4j/` gitignored),
+  `scripts/neo4j_client.py`, `scripts/sync_graph.py`, `scripts/graph_query.py`
+  (`expand`, `path`, `as-of`, `analytics`), `scripts/graph_mcp.py`,
+  `scripts/resolve.py`, and `scripts/consolidate.sh`, plus `.worktrees/`
+  ignore rules.
+- Extended `scripts/validate.py` for `valid_from`/`valid_to` on nodes and
+  typed edges (`same_as`, `different_from` included) and deterministic `.claims/`
+  span-hash + `CLAIMS DISCIPLINE` gating.
+- Updated `scripts/reindex.sh` to run `sync_graph.py` alongside `qmd` and
+  updated [AGENTS.md](/AGENTS.md) (85 lines) with Route 5, claims discipline,
+  and worktree concurrency rules.
+
+## 2026-12-09T16:27:00Z — audit
+
+- Ran `scripts/validate.py`: **PASS** — 11 nodes, 13 link documents, 53 bundle
+  links, 34 typed edges, 13 source references, 11 `.claims/` sidecars (24
+  claims, 0 stale), 0 orphans, 0 duplicate groups, 0 open conflicts, 0 errors,
+  0 warnings.
+- Ran `scripts/reindex.sh`: `qmd` updated and embedded chunks; `sync_graph.py`
+  projected 11 `Document`, 40 `Section`, 3 `Source` nodes, and 122 relationships
+  into Neo4j (incremental re-run showed `synced=0, unchanged=11`).
+- Verified `scripts/graph_query.py` (`expand`, `path`, `as-of` at
+  `2026-12-09T11:00:00Z` [ACTIVE] vs `2026-12-09T13:00:00Z` [INACTIVE/EXPIRED],
+  and `analytics`) plus `scripts/graph_mcp.py` read-only JSON-RPC.
+- Negative/isolation checks: simulated `_sources/` span edit + `verified`
+  triggered `STALE` and `CLAIMS DISCIPLINE` errors (exit 1); `resolve.py`
+  scored High/Medium/Low synthetic pairs; `consolidate.sh` validated isolated
+  worktree creation and shared-summary partition guards; `git status` shows no
+  `.neo4j/`, `.worktrees/`, SQLite, or cache files.

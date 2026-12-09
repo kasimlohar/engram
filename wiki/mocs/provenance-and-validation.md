@@ -22,6 +22,7 @@ Scope: how engram proves where a claim came from and rejects stale or drifting p
 - [/wiki/entities/open-knowledge-format.md](/wiki/entities/open-knowledge-format.md)
 - [/wiki/decisions/0002-validator-gate.md](/wiki/decisions/0002-validator-gate.md)
 - [/wiki/decisions/0003-tier-2-hybrid-retrieval.md](/wiki/decisions/0003-tier-2-hybrid-retrieval.md)
+- [/wiki/decisions/0004-tier-3-graph-temporal.md](/wiki/decisions/0004-tier-3-graph-temporal.md)
 - [/wiki/mocs/memory-design.md](/wiki/mocs/memory-design.md)
 - [/wiki/mocs/retrieval-and-qmd.md](/wiki/mocs/retrieval-and-qmd.md)
 

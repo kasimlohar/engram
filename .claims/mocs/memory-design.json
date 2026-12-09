@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/mocs/memory-design.md",
+  "claims": [
+    {
+      "id": "claim-moc-scope-memory",
+      "statement": "Focused per-domain MOCs in wiki/mocs/ link hub nodes with bundle-relative paths instead of a global index.md.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-2-hybrid-retrieval.md#L18-L21",
+      "span_sha256": "57323fbc4ae11f5f5ccc8787a50b7852e84ccee6bdf287c4ecd62cfaa654e0e3",
+      "status": "valid"
+    }
+  ]
+}

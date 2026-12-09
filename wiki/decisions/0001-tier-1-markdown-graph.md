@@ -5,6 +5,8 @@ status: deprecated
 generated:
   by: claude-code
   at: 2026-12-09T10:41:33Z
+valid_from: 2026-12-09T10:41:33Z
+valid_to: 2026-12-09T12:09:30Z
 stale_after: 2027-06-09
 sources:
   - id: research

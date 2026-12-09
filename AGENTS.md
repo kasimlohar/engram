@@ -5,9 +5,9 @@ approaches. Never mirror fast-changing source code: the repository stays the
 source of truth, and a second copy here would rot.
 <!-- why: engram is memory, not a shadow checkout of the codebase. -->
 
-**Source of truth.** Git-tracked Markdown is canonical. The `qmd` index,
-embeddings, SQLite files, and caches are disposable and never authoritative.
-<!-- why: a derived index can be rebuilt; provenance lives in the Markdown and hashes. -->
+**Source of truth.** Git-tracked Markdown is canonical. The `qmd` index, Neo4j
+graph, embeddings, SQLite files, and caches are disposable and never authoritative.
+<!-- why: derived indexes can be rebuilt; provenance lives in Markdown and hashes. -->
 
 ## Ingest: Preserve -> Digest -> Log
 
@@ -29,7 +29,7 @@ embeddings, SQLite files, and caches are disposable and never authoritative.
    or reorder past entries.
    <!-- why: the log preserves chronology that file history alone cannot show. -->
 
-## Retrieve: four routes
+## Retrieve: five routes
 1. **Exact terms / existence checks.** Use native `grep`/`glob` or `qmd search`
    (BM25, no model load) when the term, filename, or phrase is known.
    <!-- why: exact lookup is faster and more reliable than loading embedding models. -->
@@ -43,37 +43,43 @@ embeddings, SQLite files, and caches are disposable and never authoritative.
 4. **Relationship traversal.** Follow `depends_on`, `supersedes`, `contradicts`,
    `related`, and bundle-relative links directly; keep traversal bounded.
    <!-- why: typed edges and links are the graph; broad crawling is token-expensive. -->
-## Consolidation
+5. **Multi-hop & temporal queries.** Use `scripts/graph_query.py` (`expand`,
+   `path`, `as-of`, `analytics`) for dependency chains, contradiction tracing,
+   and point-in-time history; keep `grep`/`qmd search` and `qmd query` for
+   exact and semantic lookup.
+   <!-- why: bounded Neo4j traversal beats multi-turn file crawling on multi-hop and temporal queries. -->
 
-Revise canonical claims only against evidence in `_sources/` or a failing hash
-reported by the validator. If a hash fails, treat the source as suspect, log
-the failure, and do not edit claims until provenance is restored.
+## Consolidation & claims
+Revise canonical claims only against evidence in `_sources/` or a failing hash.
+If a hash fails, treat the source as suspect and stop until provenance is restored.
 <!-- why: this is the guardrail against drift and memory poisoning. -->
-Run offline lint or consolidation edits on an isolated Git branch or worktree
-for human review; never silently cascade edits across canonical pages.
-<!-- why: broad automated rewrites hide errors and make provenance hard to audit. -->
-Run `python engram/scripts/validate.py` before committing. It gates
-frontmatter, typed-edge and link resolution, source hashes, staleness, orphans,
-duplicate candidates, and open conflicts.
-<!-- why: automated gates catch link rot, stale pages, and hash drift deterministically. -->
-## Tier 2 maintenance
+Never mark a canonical node `verified` while any entry in its `.claims/` sidecar
+has a mismatched or stale source-span hash.
+<!-- why: document-level verification must not mask drifted source spans. -->
+Run background consolidation or parallel multi-agent edits strictly in isolated
+Git worktrees (`scripts/consolidate.sh`) with one writer per entity file—never
+edit shared summary tables concurrently.
+<!-- why: concurrent writes to shared tables corrupt prose and hide provenance errors. -->
+Run `python scripts/validate.py` before committing; it gates frontmatter, edges,
+links, source and `.claims/` span hashes, staleness, orphans, and conflicts.
+<!-- why: automated gates catch link rot, stale spans, and hash drift deterministically. -->
 
+## Tier 2 & 3 maintenance
 - Run `qmd mcp --http --host 127.0.0.1 --daemon`; endpoint
   `http://127.0.0.1:8181/mcp` and `.mcp.json` match. On Windows, drop
   `--daemon` if the child identity check fails.
   <!-- why: a long-lived local server keeps models warm and avoids per-query cold starts. -->
+- Start Neo4j via `docker compose up -d`; `scripts/reindex.sh` runs `qmd` and
+  `scripts/sync_graph.py` (`QMD_SKIP_REINDEX=1` or `NEO4J_SKIP_SYNC=1` skips).
+  <!-- why: keeping both derived indexes synced in post-commit prevents silent drift. -->
 - Once per clone, set `core.hooksPath` to `scripts/git-hooks` and `chmod +x`
-  `scripts/reindex.sh scripts/git-hooks/post-commit`; `QMD_SKIP_REINDEX=1` skips.
-  <!-- why: a versioned hooks path survives fresh clones and keeps the index current. -->
-- Keep one short MOC per domain under `wiki/mocs/`, linking that domain's hub
-  nodes; do not add a global `index.md`.
-  <!-- why: focused entry points stay accurate; a global index duplicates and rots. -->
-- Never commit `*.sqlite`, `*.sqlite-*`, `.qmd/`, model caches, or other derived
-  index state.
-  <!-- why: derived state is disposable and would bloat diffs and clones. -->
-## Rule hygiene
+  `scripts/reindex.sh scripts/consolidate.sh scripts/git-hooks/post-commit`.
+  <!-- why: a versioned hooks path survives fresh clones and keeps derived indexes current. -->
+- Keep one short MOC per domain under `wiki/mocs/`; never add a global
+  `index.md`, and never commit `*.sqlite`, `.qmd/`, `.neo4j/`, or `.worktrees/`.
+  <!-- why: focused MOCs stay accurate and derived database state would bloat clones. -->
 
+## Rule hygiene
 Every rule above carries an inline why comment. When a rule stops earning its
-cost, cite the reason it was added, then delete or replace it in the same
-change.
+cost, cite the reason it was added, then delete or replace it in the same change.
 <!-- why: unexplained rules become cargo cult and can never be pruned safely. -->

@@ -44,9 +44,19 @@ LINK_DIRS = ("research", "wiki")
 LINK_ROOT_DOCS = ("AGENTS.md", "log.md")
 STATUSES = {"draft", "stable", "deprecated", "archived"}
 REQUIRED_FIELDS = ("type", "title", "status", "generated", "stale_after", "sources")
-EDGE_FIELDS = ("depends_on", "supersedes", "contradicts", "related")
+EDGE_FIELDS = (
+    "depends_on",
+    "supersedes",
+    "contradicts",
+    "related",
+    "same_as",
+    "different_from",
+)
+CLAIMS_DIR = ".claims"
+SPAN_RE = re.compile(r"^(/[^\s#]+)#L(\d+)(?:-L(\d+))?$")
 REQUIRED_PATHS = (
     "_sources",
+    ".claims",
     "research",
     "wiki",
     "wiki/concepts",
@@ -54,8 +64,14 @@ REQUIRED_PATHS = (
     "wiki/decisions",
     "wiki/mocs",
     "_archive",
+    "docker-compose.yml",
     "scripts",
     "scripts/validate.py",
+    "scripts/neo4j_client.py",
+    "scripts/sync_graph.py",
+    "scripts/graph_query.py",
+    "scripts/resolve.py",
+    "scripts/consolidate.sh",
     "scripts/reindex.sh",
     "scripts/git-hooks/post-commit",
     "AGENTS.md",
@@ -359,34 +375,95 @@ def strip_code(text: str) -> str:
     return INLINE_CODE_RE.sub("", text)
 
 
+def parse_edge_entry(
+    entry: object,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """Parse a typed-edge entry (string path or {target, valid_from, valid_to}).
+
+    Returns (target, valid_from, valid_to, error_message).
+    """
+    if isinstance(entry, str):
+        cleaned = entry.strip()
+        if not cleaned:
+            return None, None, None, "must be a non-empty bundle-relative path"
+        return cleaned, None, None, None
+    if isinstance(entry, dict):
+        target = entry.get("target")
+        if not isinstance(target, str) or not target.strip():
+            return None, None, None, "target must be a non-empty bundle-relative path"
+        valid_from = entry.get("valid_from")
+        valid_to = entry.get("valid_to")
+        from_dt = None
+        to_dt = None
+        if valid_from is not None:
+            from_dt = parse_time(valid_from)
+            if from_dt is None:
+                return None, None, None, "valid_from must be a valid ISO-8601 timestamp"
+        if valid_to is not None:
+            to_dt = parse_time(valid_to)
+            if to_dt is None:
+                return None, None, None, "valid_to must be a valid ISO-8601 timestamp"
+        if from_dt is not None and to_dt is not None and from_dt > to_dt:
+            return None, None, None, "valid_from must be <= valid_to"
+        return (
+            target.strip(),
+            str(valid_from).strip() if valid_from is not None else None,
+            str(valid_to).strip() if valid_to is not None else None,
+            None,
+        )
+    return None, None, None, "must be a bundle-relative path or {target, valid_from, valid_to} mapping"
+
+
+def iter_frontmatter_edges(
+    frontmatter: dict[str, object],
+) -> list[tuple[str, str, str | None, str | None]]:
+    """Return all typed edges as (edge_field, target, valid_from, valid_to)."""
+    edges: list[tuple[str, str, str | None, str | None]] = []
+    for field in EDGE_FIELDS:
+        raw_list = frontmatter.get(field)
+        if raw_list is None and field in ("same_as", "different_from"):
+            raw_list = frontmatter.get(field.upper())
+        if not isinstance(raw_list, list):
+            continue
+        for entry in raw_list:
+            target, valid_from, valid_to, err = parse_edge_entry(entry)
+            if err is None and target is not None:
+                edges.append((field, target, valid_from, valid_to))
+    return edges
+
+
 def validate_edges(
     frontmatter: dict[str, object], root: Path, report: Report, rel: str
 ) -> int:
     """Check that every typed-edge target is a bundle-relative file.
 
-    Edge semantics (cycles, symmetry, contradiction resolution) are out of
-    scope; this gate only prevents dangling graph references.
+    Supports plain path strings and bi-temporal {target, valid_from, valid_to}
+    mappings. Edge semantics (cycles, symmetry, contradiction resolution) are
+    checked by graph analytics rather than this gate.
     """
     count = 0
     for field in EDGE_FIELDS:
-        if field not in frontmatter:
+        targets = frontmatter.get(field)
+        if targets is None and field in ("same_as", "different_from"):
+            targets = frontmatter.get(field.upper())
+        if targets is None:
             continue
-        targets = frontmatter[field]
         if not isinstance(targets, list):
             report.error(rel, f"{field} must be a list of bundle-relative paths")
             continue
-        seen: set[str] = set()
-        for number, target in enumerate(targets, start=1):
+        seen: set[tuple[str, str | None, str | None]] = set()
+        for number, entry in enumerate(targets, start=1):
             prefix = f"{field}[{number}]"
-            if not isinstance(target, str) or not target.strip():
-                report.error(rel, f"{prefix} must be a non-empty bundle-relative path")
+            target, valid_from, valid_to, parse_err = parse_edge_entry(entry)
+            if parse_err is not None or target is None:
+                report.error(rel, f"{prefix} {parse_err}")
                 continue
-            target = target.strip()
             count += 1
-            if target in seen:
+            dedupe_key = (target, valid_from, valid_to)
+            if dedupe_key in seen:
                 report.warning(rel, f"{prefix} duplicates {target!r}")
                 continue
-            seen.add(target)
+            seen.add(dedupe_key)
             if not target.startswith("/"):
                 report.error(rel, f"{prefix} is not bundle-relative: {target!r}")
                 continue
@@ -471,6 +548,21 @@ def validate_node(
                     )
                 if parse_time(at) is None:
                     report.error(rel, f"{prefix}.at must be a valid ISO-8601 timestamp")
+
+    valid_from = frontmatter.get("valid_from")
+    valid_to = frontmatter.get("valid_to")
+    from_dt = None
+    to_dt = None
+    if valid_from is not None:
+        from_dt = parse_time(valid_from)
+        if from_dt is None:
+            report.error(rel, "valid_from must be a valid ISO-8601 date or timestamp")
+    if valid_to is not None:
+        to_dt = parse_time(valid_to)
+        if to_dt is None:
+            report.error(rel, "valid_to must be a valid ISO-8601 date or timestamp")
+    if from_dt is not None and to_dt is not None and from_dt > to_dt:
+        report.error(rel, "valid_from must be <= valid_to")
 
     stale_after = frontmatter.get("stale_after")
     if "stale_after" in frontmatter:
@@ -662,22 +754,18 @@ def collect_incoming(
         if frontmatter is None:
             continue
         source = node.resolve()
-        for field in EDGE_FIELDS:
-            targets = frontmatter.get(field)
-            if not isinstance(targets, list):
+        for _, target, _, _ in iter_frontmatter_edges(frontmatter):
+            if not target.startswith("/"):
                 continue
-            for target in targets:
-                if not isinstance(target, str) or not target.strip().startswith("/"):
-                    continue
-                resolved, path_error = resolve_bundle_path(root, target.strip())
-                if (
-                    path_error is None
-                    and resolved is not None
-                    and resolved.is_file()
-                    and resolved.resolve() in incoming
-                    and resolved.resolve() != source
-                ):
-                    incoming[resolved.resolve()] += 1
+            resolved, path_error = resolve_bundle_path(root, target)
+            if (
+                path_error is None
+                and resolved is not None
+                and resolved.is_file()
+                and resolved.resolve() in incoming
+                and resolved.resolve() != source
+            ):
+                incoming[resolved.resolve()] += 1
 
     return incoming
 
@@ -799,6 +887,210 @@ def validate_hygiene(
     return orphan_count, duplicate_groups, conflict_count
 
 
+def parse_span(span: object) -> tuple[str | None, int | None, int | None, str | None]:
+    """Parse a source-span pointer like /_sources/doc.md#L12-L24."""
+    if not isinstance(span, str) or not span.strip():
+        return None, None, None, "span must be a non-empty string"
+    match = SPAN_RE.fullmatch(span.strip())
+    if not match:
+        return None, None, None, f"span must match /_sources/...#L<start>[-L<end>]: {span!r}"
+    resource = match.group(1)
+    start = int(match.group(2))
+    end = int(match.group(3) or start)
+    if start < 1 or end < start:
+        return None, None, None, f"invalid line range L{start}-L{end}"
+    return resource, start, end, None
+
+
+def compute_span_sha256(source_path: Path, start: int, end: int) -> tuple[str | None, str | None]:
+    """Deterministically SHA-256 hash lines [start..end] (1-indexed inclusive)."""
+    try:
+        raw = source_path.read_bytes()
+    except OSError as exc:
+        return None, f"cannot read source file: {exc}"
+    lines = raw.splitlines()
+    if end > len(lines):
+        return None, f"line range L{start}-L{end} exceeds {len(lines)} line(s)"
+    span_bytes = b"\n".join(lines[start - 1 : end])
+    return hashlib.sha256(span_bytes).hexdigest(), None
+
+
+def expected_claim_sidecar(root: Path, page: Path) -> Path:
+    """Return expected .claims/ sidecar path for a canonical wiki/ page."""
+    wiki_rel = page.resolve().relative_to((root / "wiki").resolve())
+    return root / CLAIMS_DIR / wiki_rel.with_suffix(".json")
+
+
+def validate_claims(
+    root: Path, nodes: list[Path], report: Report
+) -> tuple[int, int, int]:
+    """Validate .claims/ sidecars, deterministic span hashes, and claims discipline."""
+    claims_root = root / CLAIMS_DIR
+    sidecar_files = sorted(claims_root.rglob("*.json")) if claims_root.is_dir() else []
+    wiki_pages = {page.resolve() for page in wiki_page_set(root, nodes)}
+    seen_pages: set[Path] = set()
+    stale_by_page: dict[Path, list[str]] = {}
+    claim_count = 0
+    stale_claims = 0
+
+    for sidecar in sidecar_files:
+        sidecar_rel = relpath(sidecar, root)
+        try:
+            payload = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            report.error(sidecar_rel, f"invalid claims sidecar JSON: {exc}")
+            continue
+        if not isinstance(payload, dict):
+            report.error(sidecar_rel, "claims sidecar must be a JSON object")
+            continue
+
+        page_ref = payload.get("page")
+        if not isinstance(page_ref, str) or not page_ref.startswith("/wiki/"):
+            report.error(sidecar_rel, "page must be a bundle-relative /wiki/... path")
+            continue
+
+        page_path, path_err = resolve_bundle_path(root, page_ref)
+        if path_err is not None or page_path is None or not page_path.is_file():
+            report.error(sidecar_rel, f"page target does not exist: {page_ref!r}")
+            continue
+        resolved_page = page_path.resolve()
+        page_rel = relpath(resolved_page, root)
+        if resolved_page in seen_pages:
+            report.error(sidecar_rel, f"duplicate claims sidecar for {page_ref}")
+            continue
+        seen_pages.add(resolved_page)
+
+        expected_sidecar = expected_claim_sidecar(root, resolved_page).resolve()
+        if sidecar.resolve() != expected_sidecar:
+            report.warning(
+                sidecar_rel,
+                f"sidecar path differs from convention {relpath(expected_sidecar, root)}",
+            )
+
+        frontmatter = read_frontmatter(resolved_page) or {}
+        source_map: dict[str, str] = {}
+        raw_sources = frontmatter.get("sources")
+        if isinstance(raw_sources, list):
+            for entry in raw_sources:
+                if isinstance(entry, dict) and isinstance(entry.get("id"), str) and isinstance(entry.get("resource"), str):
+                    source_map[entry["id"]] = entry["resource"]
+
+        claims = payload.get("claims")
+        if not isinstance(claims, list) or not claims:
+            report.error(sidecar_rel, "claims must be a non-empty list")
+            continue
+
+        seen_ids: set[str] = set()
+        for idx, claim in enumerate(claims, start=1):
+            prefix = f"claims[{idx}]"
+            if not isinstance(claim, dict):
+                report.error(sidecar_rel, f"{prefix} must be an object")
+                continue
+            claim_count += 1
+            claim_id = claim.get("id")
+            if not isinstance(claim_id, str) or not claim_id.strip():
+                report.error(sidecar_rel, f"{prefix}.id must be a non-empty string")
+                claim_id = f"#{idx}"
+            elif claim_id in seen_ids:
+                report.error(sidecar_rel, f"duplicate claim id {claim_id!r}")
+            else:
+                seen_ids.add(claim_id)
+
+            statement = claim.get("statement")
+            if not isinstance(statement, str) or not statement.strip():
+                report.error(sidecar_rel, f"{prefix}.statement must be a non-empty string")
+
+            resource, start, end, span_err = parse_span(claim.get("span"))
+            if span_err is not None or resource is None or start is None or end is None:
+                report.error(sidecar_rel, f"{prefix} {span_err}")
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+                continue
+            if not resource.startswith("/_sources/"):
+                report.error(sidecar_rel, f"{prefix}.span must point under /_sources/")
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+                continue
+
+            source_id = claim.get("source_id")
+            if source_id is not None:
+                if not isinstance(source_id, str) or source_id not in source_map:
+                    report.error(
+                        sidecar_rel,
+                        f"{prefix}.source_id {source_id!r} missing from {page_ref} frontmatter sources[]",
+                    )
+                elif source_map[source_id] != resource:
+                    report.error(
+                        sidecar_rel,
+                        f"{prefix}.source_id {source_id!r} points to {source_map[source_id]}, not {resource}",
+                    )
+
+            source_target, src_err = resolve_bundle_path(root, resource)
+            if src_err is not None or source_target is None or not source_target.is_file():
+                report.error(sidecar_rel, f"{prefix} source file not found: {resource}")
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+                continue
+
+            expected_hash = claim.get("span_sha256")
+            if not isinstance(expected_hash, str) or SHA256_RE.fullmatch(expected_hash) is None:
+                report.error(
+                    sidecar_rel,
+                    f"{prefix}.span_sha256 must be a 64-character hex SHA-256 digest",
+                )
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+                continue
+
+            actual_hash, hash_err = compute_span_sha256(source_target, start, end)
+            if hash_err is not None or actual_hash is None:
+                report.error(
+                    page_rel,
+                    f"STALE: claim {claim_id!r} ({sidecar_rel}) {hash_err}",
+                )
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+            elif actual_hash != expected_hash.lower():
+                report.error(
+                    page_rel,
+                    f"STALE: claim {claim_id!r} ({sidecar_rel}) span hash mismatch for "
+                    f"{claim.get('span')} (expected {expected_hash.lower()}, found {actual_hash}); "
+                    f"parent node is stale",
+                )
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+            elif str(claim.get("status", "valid")).lower() == "stale":
+                report.error(
+                    page_rel,
+                    f"STALE: claim {claim_id!r} ({sidecar_rel}) is marked stale",
+                )
+                stale_by_page.setdefault(resolved_page, []).append(claim_id)
+                stale_claims += 1
+
+    # Claims discipline: never mark verified with missing sidecar or stale/mismatched claims.
+    for page in sorted(wiki_pages, key=lambda p: relpath(p, root)):
+        page_rel = relpath(page, root)
+        frontmatter = read_frontmatter(page)
+        verified = frontmatter.get("verified") if frontmatter else None
+        is_verified = isinstance(verified, list) and len(verified) > 0
+        if page not in seen_pages:
+            if is_verified:
+                report.error(
+                    page_rel,
+                    "CLAIMS DISCIPLINE: verified canonical node has no .claims/ sidecar",
+                )
+            else:
+                report.warning(page_rel, "missing .claims/ sidecar")
+        elif is_verified and page in stale_by_page:
+            bad = ", ".join(stale_by_page[page])
+            report.error(
+                page_rel,
+                f"CLAIMS DISCIPLINE: node marked verified despite stale/mismatched claim(s): {bad}",
+            )
+
+    return len(sidecar_files), claim_count, stale_claims
+
+
 def iter_nodes(root: Path):
     for directory in NODE_DIRS:
         base = root / directory
@@ -878,6 +1170,7 @@ def main(argv: list[str] | None = None) -> int:
     orphans, duplicate_groups, open_conflicts = validate_hygiene(
         root, nodes, link_docs, report
     )
+    sidecar_count, claim_count, stale_claims = validate_claims(root, nodes, report)
 
     for path, message in sorted(report.errors):
         print(f"ERROR {path}: {message}")
@@ -891,11 +1184,15 @@ def main(argv: list[str] | None = None) -> int:
         f"{source_refs} source reference(s)"
     )
     print(
+        f"engram claims: {sidecar_count} sidecar(s), {claim_count} claim(s), "
+        f"{stale_claims} stale claim(s)"
+    )
+    print(
         f"engram hygiene: {orphans} orphan(s), {duplicate_groups} duplicate "
         f"group(s), {open_conflicts} open conflict(s)"
     )
     if stale_count:
-        print(f"STALE: {stale_count} page(s) past stale_after")
+        print(f"STALE: {stale_count} stale finding(s)")
 
     if report.errors:
         print(

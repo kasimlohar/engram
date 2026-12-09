@@ -1,0 +1,29 @@
+{
+  "page": "/wiki/decisions/0004-tier-3-graph-temporal.md",
+  "claims": [
+    {
+      "id": "claim-neo4j-disposable-projection",
+      "statement": "Local Neo4j runs via docker-compose.yml with gitignored volumes and deterministic zero-LLM sync_graph.py invoked by reindex.sh.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-3-graph-temporal.md#L1-L10",
+      "span_sha256": "ee42fdfd19a3fdb8e90c8883dc2f1502e3475729f615694f55de03584fde205d",
+      "status": "valid"
+    },
+    {
+      "id": "claim-bitemporal-claims-queries",
+      "statement": "Nodes and edges support bi-temporal valid_from/valid_to timestamps, .claims/ span hashes fail stale pages in validate.py, and graph_query.py bounds expand, path, as-of, and analytics.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-3-graph-temporal.md#L12-L22",
+      "span_sha256": "618bfe2c8373e0281a3862cf01003cdc9a254bc4130ae22f271bbf1ab80ce00b",
+      "status": "valid"
+    },
+    {
+      "id": "claim-resolve-and-worktrees",
+      "statement": "resolve.py scores candidate duplicates via typed-neighbor Jaccard under a three-band policy and consolidate.sh executes in isolated Git worktrees with single-writer partitioning.",
+      "source_id": "brief",
+      "span": "/_sources/2026-12-09-tier-3-graph-temporal.md#L24-L34",
+      "span_sha256": "96e8f98c0b06ea668dadcd89bc17357b01b168e6574dcb65e5439c365e02d613",
+      "status": "valid"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ status: stable
 generated:
   by: claude-code
   at: 2026-12-09T05:56:00Z
+valid_from: 2026-12-09T12:09:30Z
 stale_after: 2027-06-09
 sources:
   - id: brief
@@ -13,7 +14,8 @@ sources:
 depends_on:
   - /wiki/decisions/0002-validator-gate.md
 supersedes:
-  - /wiki/decisions/0001-tier-1-markdown-graph.md
+  - target: /wiki/decisions/0001-tier-1-markdown-graph.md
+    valid_from: 2026-12-09T12:09:30Z
 related:
   - /wiki/mocs/memory-design.md
   - /wiki/mocs/provenance-and-validation.md

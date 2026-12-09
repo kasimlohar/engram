@@ -1,0 +1,29 @@
+{
+  "page": "/wiki/entities/open-knowledge-format.md",
+  "claims": [
+    {
+      "id": "claim-okf-releases",
+      "statement": "Google Cloud released OKF v0.1 on June 12, 2026 and OKF v0.2 on July 24, 2026.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L99-L102",
+      "span_sha256": "41a2a07c084485739d5ad425b3e320102e02609d2ed0f150bd9b800895337afc",
+      "status": "valid"
+    },
+    {
+      "id": "claim-okf-trust-and-attested",
+      "statement": "OKF v0.2 derives three trust tiers from actor IDs and separates doc-level verification from runtime Attested Computation.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L195-L205",
+      "span_sha256": "bbea05b6bd724a721cc9fd8ac98e264764bc34d0825278bc2935b165470c7554",
+      "status": "valid"
+    },
+    {
+      "id": "claim-okf-freeform-limits",
+      "statement": "OKF type is an unregistered freeform string and trust fields are optional; teams layer mdbase, CUE, or LinkML/SHACL schemas.",
+      "source_id": "research",
+      "span": "/_sources/2026-12-09-agent-markdown-kg-research.md#L238-L247",
+      "span_sha256": "ca887db6a8f5b63b56ea1846140dc90df30774398669689fa3407353a2e348d6",
+      "status": "valid"
+    }
+  ]
+}

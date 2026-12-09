@@ -8,6 +8,8 @@
 *.db
 .qmd/
 .cache/
+.neo4j/
+.worktrees/
 node_modules/
 
 # Python and OS cruft.
