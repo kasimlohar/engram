@@ -1,0 +1,20 @@
+# Local editor state is not part of the knowledge bundle.
+.obsidian/
+
+# Disposable search indexes and caches. Markdown remains the source of truth.
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+.qmd/
+.cache/
+.neo4j/
+.worktrees/
+node_modules/
+
+# Python and OS cruft.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db

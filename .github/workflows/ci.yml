@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "oss-release"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  test-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Configure Git identity for worktree tests
+        run: |
+          git config --global user.name "engram-ci"
+          git config --global user.email "ci@example.org"
+      - name: Install package with dev extras and run pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          pytest
+
+  tier1-zero-dep-cleanroom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install base engram with zero runtime dependencies
+        run: |
+          python -m pip install --no-deps --no-build-isolation . || python -m pip install --no-deps .
+          mkdir -p /tmp/test-vault
+          engram init /tmp/test-vault --tier 1
+          engram validate /tmp/test-vault
+          engram bench examples/demo-vault --baseline grep --no-metrics
+
+  security-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan entire git history for secrets with gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check external & bundle links with lychee
+        uses: lycheeverse/lychee-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --no-progress --exclude '^https://github\.com/kasimlohar/engram' --exclude-path 'templates/' README.md SECURITY.md CONTRIBUTING.md CHANGELOG.md
+          fail: true
+      - name: Lint Markdown documentation
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: |
+            README.md
+            SECURITY.md
+            CONTRIBUTING.md
+            CHANGELOG.md

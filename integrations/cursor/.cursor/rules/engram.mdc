@@ -1,0 +1,8 @@
+---
+description: "engram OKF v0.2 knowledge graph rules"
+globs: ["_sources/**/*.md", "research/**/*.md", "wiki/**/*.md", "AGENTS.md"]
+alwaysApply: false
+---
+- Follow repository `AGENTS.md` for all knowledge additions or edits.
+- Never edit files in `_sources/`; use `/wiki/...` links and `[^id]` citations backed by SHA-256 hashes.
+- Run `engram validate` before finalizing changes and record events with `engram log`.

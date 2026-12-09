@@ -1,0 +1,53 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix engram: <https://w3id.org/engram/schema/> .
+
+# Compiled deterministically from schema/engram.yaml (LinkML).
+
+engram:DocumentNodeShape a sh:NodeShape ;
+    sh:targetClass engram:DocumentNode ;
+    sh:property [
+        sh:path engram:type ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:in ( "Concept" "Entity" "Decision" "MOC" "ResearchNote" ) ;
+    ] ;
+    sh:property [
+        sh:path engram:title ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+    ] ;
+    sh:property [
+        sh:path engram:status ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:in ( "draft" "stable" "deprecated" "archived" ) ;
+    ] ;
+    sh:property [
+        sh:path engram:trust_tier ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:in ( "trusted" "semi-trusted" "untrusted" ) ;
+    ] ;
+    sh:property [
+        sh:path engram:tenant ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[a-z0-9][a-z0-9_-]{0,62}$" ;
+    ] ;
+    sh:property [
+        sh:path engram:acl ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path engram:stale_after ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] .

@@ -1,0 +1,6 @@
+version: 1
+config:
+  recurrence_threshold: 2
+  default_clean_runs_to_close: 3
+  max_active_constraints: 12
+entries: []

@@ -1,0 +1,29 @@
+{
+  "page": "/wiki/decisions/0002-idempotent-retries.md",
+  "claims": [
+    {
+      "id": "claim-bounded-backoff",
+      "statement": "Gateway API executes bounded exponential backoff (base 100 ms, factor 2, max 4 attempts) on retryable 503 responses.",
+      "source_id": "rfc14",
+      "span": "/_sources/2026-10-01-payments-rfc.md#L5",
+      "span_sha256": "b06b3c61368a24327e0eb881df474eb76c47187b1af6dafb56501ae435f44371",
+      "status": "valid"
+    },
+    {
+      "id": "claim-outbox-poll-baseline",
+      "statement": "Ledger Service initially polled outbox_events every 500 ms.",
+      "source_id": "rfc14",
+      "span": "/_sources/2026-10-01-payments-rfc.md#L3",
+      "span_sha256": "1a660a8373afba3779c5e70f81bec2abfbf874efcce9453ea5f09d6b9a54a94e",
+      "status": "valid"
+    },
+    {
+      "id": "claim-stale-ttl-demo",
+      "statement": "Idempotency-Key UUID uses a 24-hour replay TTL (intentional stale demo claim after RFC line 6 extended TTL to 72h).",
+      "source_id": "rfc14",
+      "span": "/_sources/2026-10-01-payments-rfc.md#L6",
+      "span_sha256": "9d1e1a31cac5839c26ede3ef374105740cc257672376b8bba1244126ef4c4120",
+      "status": "valid"
+    }
+  ]
+}

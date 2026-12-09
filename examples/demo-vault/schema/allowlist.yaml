@@ -1,0 +1,35 @@
+version: 1
+default_action: deny
+weakest_order:
+  - untrusted
+  - semi-trusted
+  - trusted
+rules:
+  - pattern: "local://user-brief/*"
+    trust_tier: trusted
+    action: allow
+    description: "Operator-supplied local architectural briefs."
+  - pattern: "local://repo/*"
+    trust_tier: trusted
+    action: allow
+    description: "Local repository artifacts authored by maintainers."
+  - pattern: "https://arxiv.org/*"
+    trust_tier: semi-trusted
+    action: allow
+    description: "Peer-reviewed and preprint research archive."
+  - pattern: "https://docs.python.org/*"
+    trust_tier: semi-trusted
+    action: allow
+    description: "Official Python language documentation."
+  - pattern: "external://*"
+    trust_tier: untrusted
+    action: allow
+    description: "Sandboxed external input treated strictly as untrusted data."
+  - pattern: "http://*"
+    trust_tier: untrusted
+    action: deny
+    description: "Plaintext HTTP sources are denied by default."
+  - pattern: "file://*"
+    trust_tier: untrusted
+    action: deny
+    description: "Arbitrary local filesystem URIs are denied."

@@ -1,0 +1,51 @@
+version: 1
+corpus: demo-vault
+tasks:
+  - id: SF-01
+    category: single_fact
+    query: "What polling interval did the Ledger Service outbox worker initially use?"
+    expected_facts:
+      - "500 ms"
+      - "outbox_events"
+  - id: SF-02
+    category: single_fact
+    query: "What backoff parameters does Gateway API apply on retryable 503 responses?"
+    expected_facts:
+      - "100 ms"
+      - "max 4 attempts"
+  - id: SF-03
+    category: single_fact
+    query: "What p99 latency target does CDC Relay achieve via PostgreSQL WAL replication?"
+    expected_facts:
+      - "45 ms"
+  - id: MH-01
+    category: multi_hop
+    query: "Trace dependencies from Gateway API to Ledger Service and Transactional Outbox Pattern."
+    expected_facts:
+      - "ledger-service"
+      - "outbox-pattern"
+      - "ACID"
+  - id: MH-02
+    category: multi_hop
+    query: "How does Gateway API depend on Idempotency Keys and ADR-0002 retries?"
+    expected_facts:
+      - "Idempotency-Key"
+      - "exponential backoff"
+  - id: MH-03
+    category: multi_hop
+    query: "Connect CDC Relay to ADR-0003 CDC WAL Streaming and the replaced polling worker."
+    expected_facts:
+      - "0001-polling-outbox.md"
+      - "WAL"
+  - id: CT-01
+    category: contradiction_temporal
+    query: "Which decision superseded ADR-0001 Polling Outbox Worker on 2026-10-15?"
+    expected_facts:
+      - "0003-cdc-streaming"
+      - "2026-10-15"
+  - id: CT-02
+    category: contradiction_temporal
+    query: "What bounded hop ceiling governs multi-hop graph queries under Token Budgeting?"
+    expected_facts:
+      - "3"
+      - "top-5"

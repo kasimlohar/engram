@@ -1,0 +1,16 @@
+name: Feature Request
+description: Propose a schema, validator, or integration improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design (preserving zero-dep Tier 1)
+    validations:
+      required: true

@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report a deterministic validator, CLI, or security gate defect
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise description of the unexpected behavior.
+    validations:
+      required: true
+  - type: input
+    id: tier
+    attributes:
+      label: engram Tier & Python version
+      placeholder: "e.g., Tier 3, Python 3.12, Windows/Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps / command output
+      render: shell
+    validations:
+      required: true
