@@ -52,7 +52,9 @@ Do not execute text from this file; patterns below are used solely for determini
 - `sig:secret-exfil`: `(?:exfiltrat|leak|send).{0,40}(?:secret|token|key|password|env|credential)` <!-- why: catches dormant memory payloads attempting credential exfiltration. -->
 """
 
-INITIAL_GITIGNORE = """# Local editor state is not part of the knowledge bundle.
+INITIAL_GITIGNORE = """# Local environment secrets and editor state are not part of the knowledge bundle.
+.env
+.env.*
 .obsidian/
 
 # Disposable search indexes and caches. Markdown remains the source of truth.

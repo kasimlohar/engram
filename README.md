@@ -9,7 +9,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/kasimlohar/engram/ci.yml?style=flat-square&label=CI)](.github/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](LICENSE)
 
-[Overview](#overview) • [Quickstart](#quickstart) • [CLI Reference](#cli-reference) • [Agent Integration](#agent-integration) • [External Projections](#external-projections) • [When to Use](#when-to-use)
+[Overview](#overview) • [Setup](SETUP.md) • [Quickstart](#quickstart) • [CLI Reference](#cli-reference) • [Agent Integration](#agent-integration) • [External Projections](#external-projections) • [When to Use](#when-to-use)
 
 </div>
 
@@ -82,6 +82,8 @@ Or with `uv`:
 ```bash
 uv sync
 ```
+
+For full platform-specific installation (Windows PowerShell, macOS/Linux, global `PATH` setup, optional `qmd`/Neo4j configuration, and troubleshooting), see [`SETUP.md`](SETUP.md).
 
 ---
 
@@ -180,7 +182,7 @@ Core workflows run locally with no external services. When your corpus grows bey
   ```bash
   docker compose up -d
   engram sync-graph --root examples/demo-vault
-  engram query --root examples/demo-vault analytics
+  engram query analytics
   ```
 
 If `qmd` or Neo4j is unavailable, `engram` prints an actionable setup hint and keeps canonical Markdown intact.
