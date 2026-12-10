@@ -11,6 +11,8 @@
 
 [Overview](#overview) • [Setup](SETUP.md) • [Quickstart](#quickstart) • [CLI Reference](#cli-reference) • [Agent Integration](#agent-integration) • [External Projections](#external-projections) • [When to Use](#when-to-use)
 
+<img src="assets/demo.gif" alt="engram CLI demo running validate, attest verify, and grep benchmark on examples/demo-vault" width="860" />
+
 </div>
 
 `engram` shifts agent memory from stateless query-time chunking to **compilation-first synthesis**. Raw evidence is preserved immutably in Git, compiled into atomic [OKF v0.2](templates/schema/engram.yaml) Markdown nodes with SHA-256 claim-span hashes, and guarded by deterministic Ingress, Write, and Egress gates—requiring zero third-party Python runtime dependencies.
