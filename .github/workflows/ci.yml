@@ -46,10 +46,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check Markdown links
+      - name: Check root Markdown links with lychee
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --root-dir . "README.md" "CONTRIBUTING.md" "SECURITY.md" "CHANGELOG.md" "examples/demo-vault/wiki/**/*.md" "examples/demo-vault/research/**/*.md" "examples/demo-vault/AGENTS.md" "examples/demo-vault/log.md"
+          args: --offline --root-dir . "README.md" "CONTRIBUTING.md" "SECURITY.md" "CHANGELOG.md"
+          fail: true
+
+      - name: Check demo vault Markdown links with lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --root-dir examples/demo-vault "examples/demo-vault/wiki/**/*.md" "examples/demo-vault/research/**/*.md" "examples/demo-vault/AGENTS.md" "examples/demo-vault/log.md"
           fail: true
 
       - name: Lint Markdown formatting

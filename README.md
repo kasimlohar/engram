@@ -96,10 +96,13 @@ Core workflows (`init`, `validate`, `ingress`, `write-gate`, `egress read`,
 with no external services. Derived projections use:
 
 - **Hybrid Search (`qmd`, Node.js >= 22):**
+
   ```bash
   npm install -g @tobilu/qmd
   ```
+
 - **Bi-Temporal Graph Queries (Neo4j 5 via Docker):**
+
   ```bash
   docker compose up -d
   engram sync-graph --root examples/demo-vault
@@ -114,11 +117,13 @@ canonical Markdown state.
 ## When to Use / When NOT to Use
 
 **Use `engram` when:**
+
 - Agents answer recurring multi-hop or cross-document synthesis questions over weeks or months.
 - You need auditable claim provenance (`.claims/` span hashes), explicit `> CONFLICT:` tracking, and bi-temporal decision history.
 - Untrusted external inputs or multi-tenant ACL boundaries require deterministic code gates (`ingress`, `write-gate`, `egress`) rather than prompt-only rules.
 
 **Do NOT use `engram` when:**
+
 - Native `grep` or codebase search already solves single-fact lookups directly against source code.
 - Data is ephemeral conversational state, high-frequency append-only telemetry/logs, or a fast-changing source repository where a second Markdown copy would rot.
 - You need sub-millisecond row-level OLTP transactions (use a relational database).
@@ -138,6 +143,7 @@ engram integrate all --scope project --with-git-hook
 ```
 
 What each integration installs (keeping 90% of logic in the `engram` Python CLI):
+
 - **Shared Core (`integrations/common/`):** A `<=15`-line `AGENTS.snippet.md` root pointer, canonical skills (`engram`, `engram-ingest`, `engram-validate`, `engram-dream`), and a detached `post-commit` Git hook.
 - **OpenCode (`integrations/opencode/`):** Nested `/engram/ingest`, `/engram/validate`, and `/engram/dream` (`subagent: true`) commands, a thin `plugins/engram.js` shim calling `engram hook opencode`, and automatic `.claude/skills/` reuse to prevent duplicate-skill collisions.
 - **Claude Code (`integrations/claude-code/`):** `settings.json` hooks (`PreToolUse`, `PostToolUse`, `SessionStart` `compact`) wired to `engram hook claude` with graceful degradation when `engram` is absent, plus `disable-model-invocation: true` on `engram-ingest` and `engram-dream`.

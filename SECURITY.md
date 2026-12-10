@@ -26,6 +26,7 @@ bypasses, or RBAC escapes.
 
 Instead, report vulnerabilities privately through GitHub Security Advisories
 (**Security -> Advisories -> Report a vulnerability** on this repository) with:
+
 - A minimal reproduction input or vault fixture
 - Affected CLI subcommand(s) or module(s)
 - Expected vs. actual gate behavior
