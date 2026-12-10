@@ -1,0 +1,25 @@
+#!/bin/sh
+# Detached background reindex when a commit modifies files under engram/.
+# Exits cleanly if engram is not installed or no vault files changed.
+set -eu
+
+command -v engram >/dev/null 2>&1 || exit 0
+[ "${QMD_SKIP_REINDEX:-0}" = "1" ] && [ "${NEO4J_SKIP_SYNC:-0}" = "1" ] && exit 0
+
+repo_root=$(git rev-parse --show-toplevel)
+if [ -d "$repo_root/engram/wiki" ]; then
+    vault_root="$repo_root/engram"
+    scope="engram/"
+elif [ -d "$repo_root/wiki" ] && [ -f "$repo_root/schema/engram.yaml" ]; then
+    vault_root="$repo_root"
+    scope="."
+else
+    exit 0
+fi
+
+changed=$(git diff-tree --no-commit-id --name-only -r --root HEAD -- "$scope")
+[ -n "$changed" ] || exit 0
+
+log="$repo_root/.git/engram-reindex.log"
+nohup engram reindex --root "$vault_root" >>"$log" 2>&1 </dev/null &
+exit 0

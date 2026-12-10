@@ -31,6 +31,23 @@ def find_templates_dir() -> Path:
     )
 
 
+def find_integrations_dir() -> Path:
+    """Locate the bundled integrations/ directory from wheel resources or repo checkout."""
+    try:
+        pkg_int = resources.files("engram").joinpath("integrations")
+        candidate = Path(str(pkg_int))
+        if candidate.is_dir():
+            return candidate
+    except Exception:
+        pass
+    repo_int = Path(__file__).resolve().parents[2] / "integrations"
+    if repo_int.is_dir():
+        return repo_int
+    raise FileNotFoundError(
+        "Unable to locate engram integrations directory. Reinstall the package or run from a source checkout."
+    )
+
+
 def find_git_toplevel(path: Path) -> Path | None:
     """Return the Git repository toplevel containing path, or None if not in a repo."""
     try:

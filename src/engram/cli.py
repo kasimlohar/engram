@@ -16,8 +16,10 @@ from . import error_book
 from . import export_catalog
 from . import graph_mcp
 from . import graph_query
+from . import hook
 from . import ingress
 from . import init_vault
+from . import integrate
 from . import merge_queue
 from . import reindex
 from . import resolve
@@ -55,6 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     resolve.add_arguments(sub.add_parser("resolve", help="Run graph-assisted entity resolution"))
     consolidate.add_arguments(sub.add_parser("consolidate", help="Run isolated Git worktree consolidation"))
     compile_schema.add_arguments(sub.add_parser("compile-schema", help="Compile schema/engram.yaml into JSON Schema and SHACL"))
+    hook.add_arguments(sub.add_parser("hook", help="Handle agent pre-write, post-write, and compact lifecycle hooks"))
+    integrate.add_arguments(sub.add_parser("integrate", help="Non-destructive installer for OpenCode, Claude Code, and Antigravity"))
     sub.add_parser("mcp", help="Run read-only stdio MCP server for Neo4j graph queries")
 
     return parser
@@ -99,6 +103,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return consolidate.run(args)
     if cmd == "compile-schema":
         return compile_schema.run(args)
+    if cmd == "hook":
+        return hook.run(args)
+    if cmd == "integrate":
+        return integrate.run(args)
     if cmd == "mcp":
         return graph_mcp.main()
 

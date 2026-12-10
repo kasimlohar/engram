@@ -48,6 +48,7 @@ packages = ["src/engram"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "templates" = "engram/templates"
+"integrations" = "engram/integrations"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

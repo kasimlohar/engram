@@ -1301,6 +1301,108 @@ def check_structure(root: Path, report: Report) -> None:
             report.error("(structure)", f"missing required path: {relative}")
 
 
+def infer_vault_root_for_file(file_path: Path, explicit_root: Path | None = None) -> Path:
+    """Infer the vault root containing file_path when --root is not explicitly pinned."""
+    resolved_file = file_path.resolve()
+    if explicit_root is not None:
+        resolved_root = explicit_root.resolve()
+        try:
+            resolved_file.relative_to(resolved_root)
+            if (resolved_root / "wiki").is_dir() or (resolved_root / "schema").is_dir():
+                return resolved_root
+        except ValueError:
+            pass
+
+    for parent in resolved_file.parents:
+        if parent.name in ("wiki", "research"):
+            candidate = parent.parent
+            if (candidate / "wiki").is_dir() or (candidate / "schema").is_dir() or candidate.name == "engram":
+                return candidate
+        if (parent / "schema" / "engram.yaml").is_file() or (
+            (parent / "wiki").is_dir() and (parent / "_sources").is_dir()
+        ):
+            return parent
+    return (explicit_root or DEFAULT_ROOT).resolve()
+
+
+def validate_single_file(
+    file_path: Path,
+    root: Path | None = None,
+    now: datetime | None = None,
+) -> tuple[int, Report, dict[str, Any]]:
+    """Fast single-file validation (<150ms, zero Neo4j/qmd dependencies)."""
+    resolved_file = file_path.resolve()
+    resolved_root = infer_vault_root_for_file(resolved_file, root)
+    check_now = now or datetime.now(timezone.utc)
+    report = Report()
+
+    if not resolved_file.is_file():
+        report.error(relpath(resolved_file, resolved_root), "file not found")
+        return 2, report, {"file": str(resolved_file), "root": str(resolved_root), "errors": report.errors, "warnings": [], "passed": False}
+
+    rel = relpath(resolved_file, resolved_root)
+    compiled_schema = load_compiled_schema(resolved_root)
+    source_refs = 0
+    edge_refs = 0
+    if rel.startswith(("wiki/", "research/")):
+        source_refs, edge_refs = validate_node(
+            resolved_file, resolved_root, report, check_now, compiled_schema
+        )
+    link_count = validate_links(resolved_file, resolved_root, report)
+    open_conflicts = validate_conflicts(resolved_file, resolved_root, report)
+
+    claims_checked = 0
+    stale_claims = 0
+    if rel.startswith("wiki/"):
+        sidecar = expected_claim_sidecar(resolved_root, resolved_file)
+        fm = read_frontmatter(resolved_file) or {}
+        verified = fm.get("verified")
+        is_verified = isinstance(verified, list) and len(verified) > 0
+        if sidecar.is_file():
+            sidecar_rel = relpath(sidecar, resolved_root)
+            try:
+                payload = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+                for idx, claim in enumerate(payload.get("claims") or [], start=1):
+                    claims_checked += 1
+                    res, start, end, serr = parse_span(claim.get("span"))
+                    if serr or res is None or start is None or end is None:
+                        report.error(sidecar_rel, f"claims[{idx}] {serr}")
+                        stale_claims += 1
+                        continue
+                    src_target, src_err = resolve_bundle_path(resolved_root, res)
+                    if src_err or src_target is None or not src_target.is_file():
+                        report.error(sidecar_rel, f"claims[{idx}] source file not found: {res}")
+                        stale_claims += 1
+                        continue
+                    actual, herr = compute_span_sha256(src_target, start, end)
+                    expected = str(claim.get("span_sha256", "")).lower()
+                    if herr or actual != expected:
+                        report.error(
+                            rel,
+                            f"STALE: claim {claim.get('id')!r} ({sidecar_rel}) span hash mismatch for {claim.get('span')}",
+                        )
+                        stale_claims += 1
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                report.error(sidecar_rel, f"invalid claims sidecar JSON: {exc}")
+        elif is_verified:
+            report.error(rel, "CLAIMS DISCIPLINE: verified canonical node has no .claims/ sidecar")
+
+    summary = {
+        "file": f"/{rel}",
+        "root": str(resolved_root),
+        "bundle_links": link_count,
+        "typed_edges": edge_refs,
+        "source_refs": source_refs,
+        "claims": claims_checked,
+        "stale_claims": stale_claims,
+        "open_conflicts": open_conflicts,
+        "errors": [{"path": p, "message": m} for p, m in sorted(report.errors)],
+        "warnings": [{"path": p, "message": m} for p, m in sorted(report.warnings)],
+        "passed": len(report.errors) == 0,
+    }
+    return (1 if report.errors else 0), report, summary
+
+
 def validate_vault(
     root: Path,
     now: datetime | None = None,
@@ -1387,6 +1489,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="engram vault root (default: current directory)",
     )
     parser.add_argument(
+        "--file",
+        type=Path,
+        default=None,
+        help="Validate a single Markdown file under wiki/ or research/ (fast path)",
+    )
+    parser.add_argument(
         "--now",
         help="ISO-8601 timestamp override for deterministic staleness checks",
     )
@@ -1399,11 +1507,6 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    root = args.root.resolve()
-    if not root.is_dir():
-        print(f"engram validation: root not found: {root}", file=sys.stderr)
-        return 2
-
     if args.now:
         now = parse_time(args.now)
         if now is None:
@@ -1411,6 +1514,30 @@ def run(args: argparse.Namespace) -> int:
             return 2
     else:
         now = datetime.now(timezone.utc)
+
+    if getattr(args, "file", None) is not None:
+        explicit_root = args.root if str(args.root) != "." else None
+        exit_code, report, summary = validate_single_file(
+            args.file, root=explicit_root, now=now
+        )
+        if getattr(args, "json", False):
+            print(json.dumps(summary, indent=2))
+            return exit_code
+        for path, message in sorted(report.errors):
+            print(f"ERROR {path}: {message}")
+        for path, message in sorted(report.warnings):
+            print(f"WARN  {path}: {message}")
+        status_label = "PASS" if exit_code == 0 else "FAIL"
+        print(
+            f"{status_label} ({summary['file']}): {len(report.errors)} error(s), "
+            f"{len(report.warnings)} warning(s)"
+        )
+        return exit_code
+
+    root = args.root.resolve()
+    if not root.is_dir():
+        print(f"engram validation: root not found: {root}", file=sys.stderr)
+        return 2
 
     exit_code, report, summary = validate_vault(
         root, now=now, log_metrics=args.log_metrics

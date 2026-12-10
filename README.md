@@ -125,13 +125,30 @@ canonical Markdown state.
 
 ---
 
-## Agent Integration Kits
+## Agent Integration
 
-Minimal (<20 lines each), copy-pasteable pointer configs live in [`integrations/`](integrations/):
-- [`integrations/claude-code/CLAUDE.md`](integrations/claude-code/CLAUDE.md)
-- [`integrations/opencode/AGENTS.md`](integrations/opencode/AGENTS.md)
-- [`integrations/cursor/engram.mdc`](integrations/cursor/engram.mdc)
-- [`integrations/github-actions/engram-ci.yml`](integrations/github-actions/engram-ci.yml)
+Wire `engram` into **OpenCode**, **Claude Code**, or **Google Antigravity** with
+the opt-in, non-destructive installer (preview changes first with `--dry-run`):
+
+```bash
+engram integrate opencode --dry-run
+engram integrate claude --scope project
+engram integrate antigravity --scope project
+engram integrate all --scope project --with-git-hook
+```
+
+What each integration installs (keeping 90% of logic in the `engram` Python CLI):
+- **Shared Core (`integrations/common/`):** A `<=15`-line `AGENTS.snippet.md` root pointer, canonical skills (`engram`, `engram-ingest`, `engram-validate`, `engram-dream`), and a detached `post-commit` Git hook.
+- **OpenCode (`integrations/opencode/`):** Nested `/engram/ingest`, `/engram/validate`, and `/engram/dream` (`subagent: true`) commands, a thin `plugins/engram.js` shim calling `engram hook opencode`, and automatic `.claude/skills/` reuse to prevent duplicate-skill collisions.
+- **Claude Code (`integrations/claude-code/`):** `settings.json` hooks (`PreToolUse`, `PostToolUse`, `SessionStart` `compact`) wired to `engram hook claude` with graceful degradation when `engram` is absent, plus `disable-model-invocation: true` on `engram-ingest` and `engram-dream`.
+- **Google Antigravity (`integrations/antigravity/`):** Glob-scoped `.agents/rules/engram.md` (`trigger: glob`, `globs: "engram/**/*.md"`) and `.agents/hooks.json` matching `write_file|edit_file` via `engram hook antigravity`.
+- **CI Workflow:** [`integrations/github-actions/engram-ci.yml`](integrations/github-actions/engram-ci.yml).
+
+Single-file fast validation for edited nodes:
+
+```bash
+engram validate --file examples/demo-vault/wiki/entities/aurora-gateway.md
+```
 
 ---
 
