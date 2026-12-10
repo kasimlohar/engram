@@ -69,6 +69,11 @@ External Inputs ──▶ engram ingress (allowlist, PII/secret redaction, obfus
 | `_attestations/` | Append-only | Runtime OKF v0.2 `Attested Computation` execution receipts |
 | `schema/` | Human-owned | LinkML ontology (`engram.yaml`), compiled JSON Schema/SHACL, URI allowlist |
 
+<p align="center">
+  <img src="assets/obsidian-graph.png" alt="Obsidian graph view of examples/demo-vault showing wiki nodes in teal, _sources in amber, research drafts in purple, and isolated _quarantine nodes in red" width="840" /><br />
+  <sub><em>Optional: because every node is plain Git Markdown with wikilinks, any vault opens natively in Obsidian (<code>wiki/</code> in teal, <code>_sources/</code> in amber, <code>research/</code> in purple, isolated <code>_quarantine/</code> in red).</em></sub>
+</p>
+
 ---
 
 ## Installation
