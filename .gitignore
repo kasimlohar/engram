@@ -11,7 +11,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Local editor state and OS cruft.
+# Local environment secrets, editor state, and OS cruft.
+.env
+.env.*
 .obsidian/
 .vscode/
 .DS_Store
