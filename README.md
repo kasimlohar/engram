@@ -11,6 +11,8 @@
 
 [Overview](#overview) • [Setup](SETUP.md) • [Quickstart](#quickstart) • [CLI Reference](#cli-reference) • [Agent Integration](#agent-integration) • [External Projections](#external-projections) • [When to Use](#when-to-use)
 
+<img src="assets/demo.gif" alt="engram CLI demo running validate, attest verify, and grep benchmark on examples/demo-vault" width="860" />
+
 </div>
 
 `engram` shifts agent memory from stateless query-time chunking to **compilation-first synthesis**. Raw evidence is preserved immutably in Git, compiled into atomic [OKF v0.2](templates/schema/engram.yaml) Markdown nodes with SHA-256 claim-span hashes, and guarded by deterministic Ingress, Write, and Egress gates—requiring zero third-party Python runtime dependencies.
@@ -66,6 +68,11 @@ External Inputs ──▶ engram ingress (allowlist, PII/secret redaction, obfus
 | `_errors/` | Managed loop | Five-stage Error Book (`error_book.yaml`) with automatic rule retirement |
 | `_attestations/` | Append-only | Runtime OKF v0.2 `Attested Computation` execution receipts |
 | `schema/` | Human-owned | LinkML ontology (`engram.yaml`), compiled JSON Schema/SHACL, URI allowlist |
+
+<p align="center">
+  <img src="assets/obsidian-graph.png" alt="Obsidian graph view of examples/demo-vault showing wiki nodes in teal, _sources in amber, research drafts in purple, and isolated _quarantine nodes in red" width="840" /><br />
+  <sub><em>Optional: because every node is plain Git Markdown with wikilinks, any vault opens natively in Obsidian (<code>wiki/</code> in teal, <code>_sources/</code> in amber, <code>research/</code> in purple, isolated <code>_quarantine/</code> in red).</em></sub>
+</p>
 
 ---
 
