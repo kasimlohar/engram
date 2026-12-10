@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "engram"
 version = "0.5.0"
-description = "Agent-maintained Markdown knowledge graph in Git—with deterministic validation, security gates, and hybrid search."
+description = "Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
