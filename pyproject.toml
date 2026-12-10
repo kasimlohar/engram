@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "engram"
 version = "0.5.0"
-description = "Git-backed, OKF v0.2-compatible Markdown knowledge graph for AI agents"
+description = "Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
