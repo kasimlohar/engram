@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/decisions/0003-enforce-tenant-egress-rbac.md",
+  "claims": [
+    {
+      "id": "claim-egress-rbac-decision",
+      "statement": "Egress layers enforce tenant equality and role intersection deterministically before returning snippets.",
+      "source_id": "sec007",
+      "span": "/_sources/2026-03-01-rbac-tenant-isolation-spec.md#L8-L10",
+      "span_sha256": "2892713b7236919a210037562cb7d0a8d54d7fa4692484851b9810d3e22d7b60",
+      "status": "valid"
+    }
+  ]
+}

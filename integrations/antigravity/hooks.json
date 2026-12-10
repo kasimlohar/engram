@@ -1,0 +1,28 @@
+{
+  "engram": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v engram >/dev/null 2>&1 || exit 0; engram hook antigravity --event pre-write",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v engram >/dev/null 2>&1 || exit 0; engram hook antigravity --event post-write",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

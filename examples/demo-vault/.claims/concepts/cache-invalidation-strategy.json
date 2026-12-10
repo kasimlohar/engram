@@ -1,0 +1,21 @@
+{
+  "page": "/wiki/concepts/cache-invalidation-strategy.md",
+  "claims": [
+    {
+      "id": "claim-rfc014-ttl",
+      "statement": "RFC-014 recommends deterministic 300-second TTL-based expiration for routing policy tables.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L19-L20",
+      "span_sha256": "17691c295eed4b87216a4774b5c966693796e10a5e4d01ae3badf098ec58997d",
+      "status": "valid"
+    },
+    {
+      "id": "claim-aud029-pubsub",
+      "statement": "AUD-029 recommends Redis Pub/Sub invalidation with a 15-second fallback TTL, contradicting RFC-014.",
+      "source_id": "aud029",
+      "span": "/_sources/2026-02-04-cache-invalidation-audit.md#L14-L17",
+      "span_sha256": "ca4c00b989c13128e20f46584b3e9a9b60e9fca0cab1ab7d0b358378bee2f0d6",
+      "status": "valid"
+    }
+  ]
+}

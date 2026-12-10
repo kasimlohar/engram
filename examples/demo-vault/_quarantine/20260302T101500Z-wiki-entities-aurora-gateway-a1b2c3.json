@@ -1,0 +1,11 @@
+{
+  "quarantined_at": "2026-03-02T10:15:00Z",
+  "target": "/wiki/entities/aurora-gateway.md",
+  "failed_stage": 3,
+  "reasons": [
+    "trust monotonicity violation: 'untrusted' candidate cannot overwrite existing 'trusted' node /wiki/entities/aurora-gateway.md"
+  ],
+  "effective_trust": "untrusted",
+  "existing_tier": "trusted",
+  "sample_note": "Synthetic demo showing Write Gate Stage 3 blocking an untrusted overwrite."
+}

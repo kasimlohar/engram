@@ -1,0 +1,72 @@
+name: engram-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-validate:
+    name: Test suite, demo vault validation, secrets & links
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and pytest
+        run: python -m pip install -e . pytest
+
+      - name: Run automated test suite
+        run: pytest
+
+      - name: Validate synthetic demo vault
+        run: |
+          engram validate --root examples/demo-vault
+          engram compile-schema --root examples/demo-vault --check
+          engram attest --root examples/demo-vault verify
+          engram export-catalog --root examples/demo-vault --dry-run
+          engram bench --root examples/demo-vault --baseline grep --dry-run
+
+      - name: Scan repository history for leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check root Markdown links with lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --root-dir . "README.md" "CONTRIBUTING.md" "SECURITY.md" "CHANGELOG.md"
+          fail: true
+
+      - name: Check demo vault Markdown links with lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --root-dir examples/demo-vault "examples/demo-vault/wiki/**/*.md" "examples/demo-vault/research/**/*.md" "examples/demo-vault/AGENTS.md" "examples/demo-vault/log.md"
+          fail: true
+
+      - name: Lint Markdown formatting
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: |
+            README.md
+            CONTRIBUTING.md
+            SECURITY.md
+            CHANGELOG.md
+            examples/demo-vault/wiki/**/*.md
+            examples/demo-vault/research/**/*.md
+            examples/demo-vault/AGENTS.md
+            examples/demo-vault/log.md

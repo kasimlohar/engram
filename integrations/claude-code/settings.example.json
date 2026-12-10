@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v engram >/dev/null 2>&1 || exit 0; [ -n \"${CLAUDE_PROJECT_DIR:-}\" ] && cd \"$CLAUDE_PROJECT_DIR\"; exec engram hook claude --event pre-write'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v engram >/dev/null 2>&1 || exit 0; [ -n \"${CLAUDE_PROJECT_DIR:-}\" ] && cd \"$CLAUDE_PROJECT_DIR\"; exec engram hook claude --event post-write'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v engram >/dev/null 2>&1 || exit 0; [ -n \"${CLAUDE_PROJECT_DIR:-}\" ] && cd \"$CLAUDE_PROJECT_DIR\"; exec engram hook claude --event compact'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

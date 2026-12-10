@@ -1,0 +1,31 @@
+#!/bin/sh
+# Refresh disposable qmd and Neo4j indexes after commits that touch the vault.
+# Set QMD_SKIP_REINDEX=1 or NEO4J_SKIP_SYNC=1 to skip either step.
+set -eu
+
+[ "${QMD_SKIP_REINDEX:-0}" = "1" ] && [ "${NEO4J_SKIP_SYNC:-0}" = "1" ] && exit 0
+
+repo_root=$(git rev-parse --show-toplevel)
+if [ -d "$repo_root/wiki" ]; then
+    vault_root="$repo_root"
+    scope="."
+elif [ -d "$repo_root/examples/demo-vault/wiki" ]; then
+    vault_root="$repo_root/examples/demo-vault"
+    scope="examples/demo-vault/"
+else
+    exit 0
+fi
+
+changed=$(git diff-tree --no-commit-id --name-only -r --root HEAD -- "$scope")
+[ -n "$changed" ] || exit 0
+
+if command -v engram >/dev/null 2>&1; then
+    log="$repo_root/.git/engram-reindex.log"
+    if engram reindex --root "$vault_root" >>"$log" 2>&1; then
+        echo "engram: index refreshed (log: $log)"
+    else
+        echo "engram: reindex skipped or failed (see $log)" >&2
+    fi
+fi
+
+exit 0

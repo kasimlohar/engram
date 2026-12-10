@@ -8,11 +8,12 @@
     "MD041": false
   },
   "ignores": [
-    "_sources/**",
-    "_quarantine/**",
-    "_attestations/**",
-    "_errors/**",
-    "_archive/**",
+    "examples/demo-vault/_sources/**",
+    "examples/demo-vault/_quarantine/**",
+    "examples/demo-vault/_attestations/**",
+    "examples/demo-vault/_errors/**",
+    "examples/demo-vault/_archive/**",
+    "templates/nodes/**",
     ".neo4j/**",
     ".worktrees/**"
   ]

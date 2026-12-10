@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/mocs/gateway-architecture.md",
+  "claims": [
+    {
+      "id": "claim-moc-gateway-scope",
+      "statement": "Aurora Gateway is the unified ingress proxy and rate-limiting tier in front of Ledger Service.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L7-L11",
+      "span_sha256": "ac3585e60b8984a72f774837657a76a749faee45c140b52f08534e184d792061",
+      "status": "valid"
+    }
+  ]
+}

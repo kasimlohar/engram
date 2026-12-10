@@ -1,0 +1,13 @@
+{
+  "page": "/wiki/entities/aurora-gateway.md",
+  "claims": [
+    {
+      "id": "claim-aurora-ingress-role",
+      "statement": "Aurora Gateway enforces per-tenant quotas, idempotency keys, and request signing before gRPC backends.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L8-L11",
+      "span_sha256": "ae17e792eaa3a1f024b841b02b395621ef68d14eae62d64be75009195e0d6d83",
+      "status": "valid"
+    }
+  ]
+}

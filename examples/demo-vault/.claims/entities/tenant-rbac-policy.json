@@ -1,0 +1,21 @@
+{
+  "page": "/wiki/entities/tenant-rbac-policy.md",
+  "claims": [
+    {
+      "id": "claim-rbac-code-enforcement",
+      "statement": "Egress layers enforce tenant equality and ACL role intersection in deterministic code.",
+      "source_id": "sec007",
+      "span": "/_sources/2026-03-01-rbac-tenant-isolation-spec.md#L8-L10",
+      "span_sha256": "2892713b7236919a210037562cb7d0a8d54d7fa4692484851b9810d3e22d7b60",
+      "status": "valid"
+    },
+    {
+      "id": "claim-trust-monotonicity",
+      "statement": "Lower-trust inputs cannot overwrite trusted canonical records and route fail-closed to _quarantine/.",
+      "source_id": "sec007",
+      "span": "/_sources/2026-03-01-rbac-tenant-isolation-spec.md#L13-L16",
+      "span_sha256": "39dc68ec4352b1674ca6ef974f18fb6b9c97e474c36e894586d3dae1c1a3879e",
+      "status": "valid"
+    }
+  ]
+}

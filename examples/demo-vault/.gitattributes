@@ -1,0 +1,9 @@
+# Normalize pages and config to LF; keep _sources/ byte-exact for SHA-256 provenance.
+.gitattributes text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+
+# Immutable evidence is SHA-256 checked; keep the exact bytes.
+_sources/** -text -eol

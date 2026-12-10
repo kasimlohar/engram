@@ -1,0 +1,23 @@
+version: 1
+config:
+  recurrence_threshold: 2
+  default_clean_runs_to_close: 3
+  max_active_constraints: 12
+entries:
+  - id: ERR-0001
+    category: deterministic
+    root_cause: "broken_bundle_link"
+    summary: "Relative Markdown links without leading '/' broke portability when nodes moved between directories."
+    scope: consolidation
+    status: closed
+    occurrences: 2
+    clean_streak: 3
+    verify_target_runs: 3
+    constraint: "Always emit bundle-relative '/wiki/...' links verified by `engram validate`."
+    discovered_at: "2026-03-01T08:00:00Z"
+    last_seen_at: "2026-03-02T09:00:00Z"
+    closed_at: "2026-03-05T12:00:00Z"
+    retirement_reason: "Validated clean across 3 consecutive consolidation run(s)."
+    evidence:
+      - "/wiki/entities/aurora-gateway.md"
+      - "/wiki/mocs/gateway-architecture.md"

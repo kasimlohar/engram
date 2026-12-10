@@ -1,7 +1,23 @@
-# Local editor state is not part of the knowledge bundle.
-.obsidian/
+# Virtual environments & packaging artifacts.
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.eggs/
 
-# Disposable search indexes and caches. Markdown remains the source of truth.
+# Python & test caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local editor state and OS cruft.
+.obsidian/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Disposable search indexes, databases, and worktrees.
 *.sqlite
 *.sqlite-*
 *.sqlite3
@@ -11,10 +27,3 @@
 .neo4j/
 .worktrees/
 node_modules/
-
-# Python and OS cruft.
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.DS_Store
-Thumbs.db

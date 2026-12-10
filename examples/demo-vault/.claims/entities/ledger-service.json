@@ -1,0 +1,21 @@
+{
+  "page": "/wiki/entities/ledger-service.md",
+  "claims": [
+    {
+      "id": "claim-ledger-postgres",
+      "statement": "The Ledger Service processes double-entry settlement postings over PostgreSQL 16.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L23-L23",
+      "span_sha256": "ce7cc0f58aeb90229314a68eeb5a099c1d12eb62fe52f9241501134dcc938d24",
+      "status": "valid"
+    },
+    {
+      "id": "claim-ledger-idempotency",
+      "statement": "Webhook deliveries require X-Aurora-Idempotency-Key persisted for 24 hours to prevent double-posting.",
+      "source_id": "rfc014",
+      "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L24-L25",
+      "span_sha256": "cd4d4b89c78e71cbb099a7011a6a10d2ec8b5e3403bbf9c18569a43a4c75b4a1",
+      "status": "valid"
+    }
+  ]
+}

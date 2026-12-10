@@ -1,0 +1,23 @@
+{
+  "okf_version": "0.2",
+  "type": "Attested Computation",
+  "attestation_id": "att-20261209T194256Z-7d086e88",
+  "timestamp": "2026-12-09T19:42:56Z",
+  "tenant": "default",
+  "executor": {
+    "id": "process:engram-runtime",
+    "command": "egress read /wiki/decisions/0003-enforce-tenant-egress-rbac.md",
+    "args_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "output_sha256": "8deb42e6973c6871e379bcb43721ff92f0386b4539aa47fbc2795ff534e4755e",
+    "exit_code": 0,
+    "receipt": "sha256:567ef9bbae056ed88e8294b6500847055f5592dc50461894cfd5465226f810d3"
+  },
+  "attester": {
+    "id": "process:engram-attest",
+    "resource": "engram://runtime/egress"
+  },
+  "linked_nodes": [
+    "/wiki/decisions/0003-enforce-tenant-egress-rbac.md"
+  ],
+  "status": "attested"
+}
