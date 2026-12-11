@@ -174,6 +174,11 @@ engram benchmark (10 tasks, baseline=grep, staleness=0.0, compile+dream=1028 tok
   baseline_grep          acc=0.883 cite=0.000 lat=0.05ms tok=6096 ({'single_fact': 0.9, 'multi_hop': 0.8334, 'contradiction_temporal': 0.8889})
 ```
 
+In the `bench` output, `acc` and `cite` are averages over the tasks.
+
+- `acc` measures fact recall in the retrieved text. It is the share of a task's `expected_facts` strings that appear in that text. No model answer is scored.
+- `cite` is the share of a task's checked claims whose recorded hash equals the SHA-256 of the source span. The claims come from the `.claims/` sidecar files of the returned pages. The `grep` and Decomposition-RAG baselines do not check claims, so their `cite` is always 0.000.
+
 > [!TIP]
 > Pass `--high-stakes` to `engram egress read|search|graph` to enable 3-path parallel `A-MemGuard` consensus checking for dormant injection payloads before recalled text enters an agent context window.
 
