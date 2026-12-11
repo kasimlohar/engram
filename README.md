@@ -2,7 +2,7 @@
 
 # engram
 
-**Agent-maintained Markdown knowledge graph in Git—with deterministic validation, security gates, and hybrid search.**
+**Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search.**
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![OKF v0.2](https://img.shields.io/badge/OKF-v0.2-0f766e?style=flat-square)](templates/schema/engram.yaml)
