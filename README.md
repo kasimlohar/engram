@@ -2,6 +2,8 @@
 
 # engram
 
+[![Spark](https://spark.entire.vc/badges/kasimlohar-engram/spark.svg?style=flat&theme=orange&metric=none)](https://spark.entire.vc/mcps/kasimlohar-engram?utm_source=github&utm_medium=readme&utm_campaign=badge&utm_content=flat-orange-none)
+
 **Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search.**
 
 [![Supported Python versions: 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
