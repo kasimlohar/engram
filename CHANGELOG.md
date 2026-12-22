@@ -17,6 +17,7 @@ All notable changes to `engram` will be documented in this file.
 - Community files: `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), issue templates for bugs and feature requests with a private route for security reports, a pull request template, and `CITATION.cff`.
 - The README opens with a plain tagline and a short list of what engram is for, and adds a **Why engram** comparison with other approaches to agent memory, a **What memory looks like** sample Node and Claim, a **Connect your agent** section, a **Citation** section, and a PyPI downloads badge.
 - PyPI now lists Homepage, Documentation, Changelog, Issues and Source links, and a summary that matches the README tagline.
+- The README is written for a first-time reader: a plain-language intro that says who engram is for, Installation and Quickstart first (with the clone step the demo needs), a short table of engram's own terms, a note that your agent writes the notes, a fairer comparison table, and the benchmark labelled as a demo smoke test.
 - CI and the release workflow now test Python 3.14, and the package lists it as supported. `SECURITY.md` says which versions get security fixes, and version headings in this changelog link to their tags.
 - A `v*` tag now also creates a GitHub Release with that version's changelog notes and the built distributions. Dependabot keeps the workflow actions current.
 - `tests/test_readme.py` runs the README quickstart and compares its sample output (ignoring latency). It also checks that `docs/cli.md` lists every command with the right *(experimental)* label.

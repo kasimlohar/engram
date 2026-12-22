@@ -15,34 +15,119 @@
 
 </div>
 
-`engram` keeps agent memory as compiled, cited knowledge instead of chunks re-retrieved at query time. Immutable **Sources** are kept in Git and compiled into [OKF v0.2](templates/schema/engram.yaml) Markdown **Nodes**. Use engram to:
+engram is a memory store for AI agents that lives in a Git repository. Your agent writes what it learns as Markdown notes, and every fact in a note cites the exact lines of the document it came from. Before a note is accepted, engram checks those citations, the trust level of the sources, and a review by a second model, in code rather than in the prompt.
 
-- Give agents long-term memory as plain Markdown that you can read, diff, and review like code.
-- Trace every **Claim** to the exact lines of its Source with a SHA-256 span hash, and catch Claims that go stale.
-- Stop poisoned or unreviewed writes with deterministic code **Gates**, not prompt rules.
-- Keep tenants apart: every read is checked against tenant and ACL roles before text reaches an agent.
-- Run with no services and no third-party Python runtime dependencies; search and graph are optional.
+It is built for teams whose agents answer questions over internal documents such as specs, RFCs and decision records, where every answer has to be traceable. Use engram to:
 
-> [!IMPORTANT]
-> Git-tracked Markdown is always the source of truth. Search indexes and graph databases are disposable **Projections**, never authoritative.
+- Keep agent memory as plain Markdown that you can read, diff and review like code.
+- Trace every fact to the exact lines of its source document, and catch any fact whose cited lines no longer match.
+- Reject unreviewed or poisoned writes with checks in code, not prompt rules.
+- Keep teams or customers apart: every read is checked against the caller's tenant and roles.
+- Store and check memory with no database or service; search and graph views are optional add-ons.
 
-## Why engram
+## Installation
 
-Most agent memory systems have an LLM extract facts at write time and store them in a database you query later. engram instead keeps memory as reviewed Markdown in Git and checks every write and read in code.
+Requires **Python 3.11+**. The package is named `engram-kg`; the command and import name are `engram`:
 
-| | **engram** | Vector memory (for example mem0) | Temporal graph (for example Graphiti) | Markdown notes (for example Basic Memory) |
-| :--- | :--- | :--- | :--- | :--- |
-| Source of truth | Markdown Nodes in Git | Vector store | Graph database | Markdown files |
-| Where a fact came from | Claim-level SHA-256 span hash into an immutable Source | Memory history, no source span | Each fact links to the episode it came from | Not tracked |
-| What decides a write | Deterministic code Gates, with fail-closed review | An LLM chooses add, update or delete | An LLM extracts and deduplicates | The agent writes directly |
-| Read scoping | Tenant and ACL roles, enforced in code | User, agent or run ID | Group ID | Project |
-| Services needed | None (search and graph Projections are optional) | An LLM and a vector store | An LLM and a graph database | None |
+```bash
+pip install engram-kg
+# or, as a global CLI:
+uv tool install engram-kg
+```
 
-Pick engram when answers have to be auditable and memory has to survive untrusted input. If you want the quickest drop-in personal memory, a vector memory library is simpler. See [When to use](#when-to-use) and [Why engram](docs/why-engram.md) for the full rationale.
+> [!NOTE]
+> An unrelated PyPI package named `engram` also installs an `engram` import package. Do not install both into the same environment.
+
+To install from source, set up the optional search and graph services, or fix `PATH` problems, see the [Setup Guide](SETUP.md).
+
+## Quickstart
+
+### Start a new Vault
+
+Works right after `pip install`; no clone needed:
+
+<!-- readme-test: init -->
+
+```bash
+engram init ./my-vault
+engram validate --root ./my-vault
+```
+
+### Explore the demo Vault
+
+The repository includes a synthetic 13-note demo Vault in [`examples/demo-vault/`](examples/demo-vault/), with domain MOCs, bi-temporal decisions, an intentional Conflict, `.claims/` sidecars, a quarantined sample, an Error Book entry, and an Attestation. Clone the repository first, then run the commands from its root:
+
+```bash
+git clone https://github.com/kasimlohar/engram.git
+cd engram
+```
+
+<!-- readme-test: demo -->
+
+```bash
+# 1. Validate schema, links, .claims/ span hashes, open Conflicts, and the AGENTS.md budget
+engram validate --root examples/demo-vault
+
+# 2. Fast single-Node check, as used by agent post-write hooks
+engram validate --file examples/demo-vault/wiki/entities/aurora-gateway.md
+
+# 3. (experimental) Verify the demo's OKF v0.2 Attested Computation receipt
+engram attest --root examples/demo-vault verify
+
+# 4. Read a Canonical Node through Egress tenant/ACL checks and nonce delimiters
+engram egress --root examples/demo-vault read wiki/entities/aurora-gateway.md --tenant default --roles engram-reader
+
+# 5. (experimental) Compare engram's accuracy, citations, and token use against grep
+engram bench --root examples/demo-vault --baseline grep --dry-run
+```
+
+Sample output from steps 1 and 5:
+
+<!-- readme-test: demo-output -->
+
+```text
+WARN  wiki/concepts/cache-invalidation-strategy.md: open CONFLICT at line 34: RFC-014 Section 3 mandates deterministic 300-second TTL-only expiration to avoid
+WARN  wiki/concepts/token-bucket-rate-limiting.md: missing .claims/ sidecar
+WARN  wiki/decisions/0001-adopt-token-bucket-limits.md: missing .claims/ sidecar
+engram validation: 13 node(s), 15 link document(s), 36 bundle link(s), 21 typed edge(s), 15 source reference(s)
+engram claims: 10 sidecar(s), 13 claim(s), 0 stale claim(s)
+engram hygiene: 0 orphan(s), 0 duplicate group(s), 1 open conflict(s)
+engram agents: 37/150 instructions (18 rule block(s))
+PASS: 0 errors, 3 warning(s)
+engram benchmark (10 tasks, baseline=grep, staleness=0.0, compile+dream=1028 tok, break_even=12.9 queries):
+  engram_stack           acc=0.950 cite=1.000 lat=17.11ms tok=5299 ({'single_fact': 0.9, 'multi_hop': 1.0, 'contradiction_temporal': 1.0})
+  baseline_grep          acc=0.883 cite=0.000 lat=0.04ms tok=6096 ({'single_fact': 0.9, 'multi_hop': 0.8334, 'contradiction_temporal': 0.8889})
+```
+
+The benchmark is a 10-question smoke test on the synthetic demo Vault, not a general result. `acc` is fact recall in the retrieved text and `cite` is the share of Claims whose span hash still matches its Source; see [Reading `bench` output](docs/cli.md#reading-bench-output).
+
+## Connect your agent
+
+You do not write notes by hand. Once connected, your agent ingests documents and drafts notes with the skills that `engram integrate` installs, and engram's checks decide what is accepted. The command adds those skills, hooks and an `AGENTS.md` snippet to your project. It never overwrites your own files, and `--dry-run` shows every change first:
+
+```bash
+engram integrate claude --scope project        # Claude Code
+engram integrate opencode --scope project      # OpenCode
+engram integrate antigravity --scope project   # Google Antigravity
+engram integrate all --scope project --with-git-hook
+```
+
+What each integration installs is in [Agent integrations](docs/integrations.md).
 
 ## How it works
 
-A **Vault** is a Git directory of Markdown Nodes. External input enters through **Ingress**, which redacts secrets and stores it as an immutable Source. Every write into the canonical `wiki/` passes the **Write Gate**, which re-checks each Claim's hash in `.claims/` and quarantines what fails. Agents read through **Egress**, which enforces tenant and ACL access before any text reaches their context window.
+engram uses a few terms of its own, defined in full in the [Glossary](GLOSSARY.md):
+
+| Term | Meaning |
+| :--- | :--- |
+| **Vault** | The Git directory that holds an agent's memory. |
+| **Source** | An original document, stored unchanged and pinned by its SHA-256 hash. |
+| **Node** | A Markdown note about one concept, entity, decision or topic map, written in the [OKF v0.2](templates/schema/engram.yaml) format. |
+| **Claim** | One statement in a Node, tied to a line range of a Source by a hash in the Node's `.claims/` sidecar file. |
+| **Gate** | A check in code: **Ingress** on input, the **Write Gate** before a Node is accepted, **Egress** on every read. |
+| **Projection** | A search index or graph database built from the Vault. Optional, disposable and never the source of truth. |
+
+New input enters through Ingress, which redacts secrets and stores it as a Source. A Node enters the canonical `wiki/` folder only after the Write Gate re-checks each Claim's hash, the trust level of its Sources, and a second model's review, and anything that fails goes to `_quarantine/`. Agents read through Egress, which checks tenant and roles before any text reaches their context window.
 
 | Command | Purpose | External Deps |
 | :--- | :--- | :--- |
@@ -93,109 +178,27 @@ gRPC backends.[^rfc014]
 
 If the Source lines change, the hash no longer matches and `engram validate` reports the Claim as stale.
 
-All 20 commands are listed in the [CLI reference](docs/cli.md). The data flow, Vault layout, and a sample Node are in [Architecture](docs/architecture.md).
+All 20 commands are listed in the [CLI reference](docs/cli.md), and the data flow and Vault layout are in [Architecture](docs/architecture.md).
 
-## Installation
+## Why engram
 
-Requires **Python 3.11+**. The distribution is named `engram-kg`; the import name and CLI are `engram`:
+Most agent memory systems have an LLM extract facts and save them straight into a database. In engram, your agent still writes the notes, but nothing is saved until checks in code have traced it to a source and a second model has reviewed it.
 
-```bash
-pip install engram-kg
-# or, as a global CLI:
-uv tool install engram-kg
-```
+| | **engram** | Vector memory (for example mem0) | Temporal graph (for example Graphiti) | Markdown notes (for example Basic Memory) |
+| :--- | :--- | :--- | :--- | :--- |
+| Where memory lives | Markdown files in Git | Vector store | Graph database | Markdown files |
+| Where a fact came from | A hash of the exact Source lines | Change history, but no source lines | Each fact links to the episode it came from | Not tracked |
+| What decides a write | Your agent writes; code checks citations, trust and a second model's review | An LLM chooses add, update or delete | An LLM extracts and deduplicates | The agent writes directly |
+| Who can read what | Tenant and roles, checked in code | User, agent or run ID | Group ID | Project |
+| What you run | Two different models (writer and reviewer); no database | An LLM and a vector store | An LLM and a graph database | No database |
 
-> [!NOTE]
-> The unrelated PyPI package named `engram` also installs an `engram` import package. Do not install both into the same environment.
+**Use engram when** agents answer recurring questions that span several documents over weeks or months, you need to show where each answer came from and track conflicts and decision history, or untrusted input and multiple tenants need checks that a prompt can't talk its way past.
 
-To install from source, configure the optional `qmd` and Neo4j Projections, or fix `PATH` problems, see the [Setup Guide](SETUP.md).
+**Use something simpler when** `grep` already answers single-fact lookups in your code, the data is short-lived chat state or high-volume logs, or the source changes so fast that a second Markdown copy would go stale. For the quickest drop-in personal memory, a vector memory library is easier to start with. The full reasoning, with citations, is in [Why engram](docs/why-engram.md).
 
-### Compatibility
+## Compatibility
 
 engram is Beta (0.x). The **stable contract** is the on-disk format: the Vault layout, Node frontmatter, and the `.claims/` sidecar schema. Any change to it is called out in the [Changelog](CHANGELOG.md) with migration steps. CLI flags, command output, and Python internals may change in any minor release before 1.0, and commands marked *(experimental)* may change the most.
-
-## Quickstart
-
-### Start a new Vault
-
-Works right after `pip install`; no clone needed:
-
-<!-- readme-test: init -->
-
-```bash
-engram init ./my-vault
-engram validate --root ./my-vault
-```
-
-### Explore the demo Vault
-
-The repository ships a synthetic 13-Node demo Vault in [`examples/demo-vault/`](examples/demo-vault/), with domain MOCs, bi-temporal decisions, an intentional Conflict, `.claims/` sidecars, a quarantined sample, an Error Book entry, and an Attestation. These commands need a clone; run them from the repository root:
-
-<!-- readme-test: demo -->
-
-```bash
-# 1. Validate schema, links, .claims/ span hashes, open Conflicts, and the AGENTS.md budget
-engram validate --root examples/demo-vault
-
-# 2. Fast single-Node check, as used by agent post-write hooks
-engram validate --file examples/demo-vault/wiki/entities/aurora-gateway.md
-
-# 3. (experimental) Verify the demo's OKF v0.2 Attested Computation receipt
-engram attest --root examples/demo-vault verify
-
-# 4. Read a Canonical Node through Egress tenant/ACL checks and nonce delimiters
-engram egress --root examples/demo-vault read wiki/entities/aurora-gateway.md --tenant default --roles engram-reader
-
-# 5. (experimental) Compare engram's accuracy, citations, and token use against grep
-engram bench --root examples/demo-vault --baseline grep --dry-run
-```
-
-Sample output from steps 1 and 5:
-
-<!-- readme-test: demo-output -->
-
-```text
-WARN  wiki/concepts/cache-invalidation-strategy.md: open CONFLICT at line 34: RFC-014 Section 3 mandates deterministic 300-second TTL-only expiration to avoid
-WARN  wiki/concepts/token-bucket-rate-limiting.md: missing .claims/ sidecar
-WARN  wiki/decisions/0001-adopt-token-bucket-limits.md: missing .claims/ sidecar
-engram validation: 13 node(s), 15 link document(s), 36 bundle link(s), 21 typed edge(s), 15 source reference(s)
-engram claims: 10 sidecar(s), 13 claim(s), 0 stale claim(s)
-engram hygiene: 0 orphan(s), 0 duplicate group(s), 1 open conflict(s)
-engram agents: 37/150 instructions (18 rule block(s))
-PASS: 0 errors, 3 warning(s)
-engram benchmark (10 tasks, baseline=grep, staleness=0.0, compile+dream=1028 tok, break_even=12.9 queries):
-  engram_stack           acc=0.950 cite=1.000 lat=17.11ms tok=5299 ({'single_fact': 0.9, 'multi_hop': 1.0, 'contradiction_temporal': 1.0})
-  baseline_grep          acc=0.883 cite=0.000 lat=0.04ms tok=6096 ({'single_fact': 0.9, 'multi_hop': 0.8334, 'contradiction_temporal': 0.8889})
-```
-
-`acc` is fact recall in the retrieved text and `cite` is the share of Claims whose span hash still matches its Source; see [Reading `bench` output](docs/cli.md#reading-bench-output).
-
-## Connect your agent
-
-`engram integrate` adds skills, hooks and an `AGENTS.md` snippet to your agent's project. It never overwrites your own files, and `--dry-run` shows every change first:
-
-```bash
-engram integrate claude --scope project        # Claude Code
-engram integrate opencode --scope project      # OpenCode
-engram integrate antigravity --scope project   # Google Antigravity
-engram integrate all --scope project --with-git-hook
-```
-
-What each integration installs is in [Agent integrations](docs/integrations.md).
-
-## When to use
-
-**Use engram when:**
-
-- Agents answer recurring multi-hop or cross-document synthesis questions over weeks or months.
-- You need auditable Claim provenance (`.claims/` span hashes), explicit Conflict tracking, and bi-temporal decision history (`valid_from` / `valid_to`).
-- Untrusted inputs or multi-tenant ACL boundaries need deterministic code Gates rather than prompt-only rules.
-
-**Do not use engram when:**
-
-- Native `grep` already answers single-fact lookups directly against source code.
-- Data is ephemeral chat state, high-frequency append-only logs, or fast-changing source code where a second Markdown copy would rot.
-- You need sub-millisecond row-level OLTP transactions (use a relational database).
 
 ## Documentation
 
@@ -210,7 +213,7 @@ What each integration installs is in [Agent integrations](docs/integrations.md).
 
 ## Security
 
-Prompt rules alone are not security boundaries. engram enforces them in code at **Ingress** (allowlists, PII/secret redaction, smuggling stripping), the **Write Gate** (fail-closed 4-eyes review and Trust Tier monotonicity), and **Egress** (tenant/ACL checks and the Consensus Check). The [Security Policy](SECURITY.md) covers the threat model and private vulnerability reporting.
+Prompt rules alone are not a security boundary, so engram enforces its rules in code at Ingress, the Write Gate and Egress. The [Security Policy](SECURITY.md) covers the threat model and how to report a vulnerability privately.
 
 ## Contributing
 
