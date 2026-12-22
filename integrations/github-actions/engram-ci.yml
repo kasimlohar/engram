@@ -1,16 +1,22 @@
 name: engram-vault-ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       # PyPI distribution is engram-kg (the "engram" name on PyPI is an unrelated package).
-      - run: pip install engram-kg
+      # Pinned to one minor version: engram may change its on-disk format between
+      # minor releases before 1.0, so upgrade on purpose after reading the changelog.
+      - run: pip install "engram-kg~=0.7.0"
       - run: engram validate
       - run: engram attest verify
       - run: engram export-catalog --dry-run

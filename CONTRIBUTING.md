@@ -40,5 +40,5 @@ engram bench --root examples/demo-vault --baseline grep --dry-run
 ## Releasing
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new `## [X.Y.Z]` heading.
-2. Set the same version in `pyproject.toml` and in `version` and `date-released` in `CITATION.cff`.
-3. Push a `vX.Y.Z` tag. The release workflow tests the wheel, publishes to PyPI, and creates the GitHub Release with that version's changelog notes.
+2. Set the same version in `pyproject.toml` and in `version` and `date-released` in `CITATION.cff`. For a new minor version, also update the `engram-kg~=` pin in `integrations/github-actions/engram-ci.yml`.
+3. Merge to `main`, then push a `vX.Y.Z` tag on that commit. The release workflow tests the wheel, publishes to PyPI, and creates the GitHub Release with that version's changelog notes.

@@ -18,6 +18,9 @@ All notable changes to `engram` will be documented in this file.
 - The README opens with a plain tagline and a short list of what engram is for, and adds a **Why engram** comparison with other approaches to agent memory, a **What memory looks like** sample Node and Claim, a **Connect your agent** section, a **Citation** section, and a PyPI downloads badge.
 - PyPI now lists Homepage, Documentation, Changelog, Issues and Source links, and a summary that matches the README tagline.
 - The README is written for a first-time reader: a plain-language intro that says who engram is for, Installation and Quickstart first (with the clone step the demo needs), a short table of engram's own terms, a note that your agent writes the notes, a fairer comparison table, and the benchmark labelled as a demo smoke test.
+- CI also runs the tests on Windows and macOS, uses current `actions/checkout` and `actions/setup-python` versions (the old ones ran on deprecated Node.js 20), stops a job after 20 minutes, and cancels superseded pull request runs.
+- The release workflow refuses a tag that is not on `main` or has no `CHANGELOG.md` section, before anything is published.
+- The GitHub Actions template for Vaults pins `engram-kg~=0.7.0`, runs once per pull request instead of twice, and stops after 15 minutes.
 - CI and the release workflow now test Python 3.14, and the package lists it as supported. `SECURITY.md` says which versions get security fixes, and version headings in this changelog link to their tags.
 - A `v*` tag now also creates a GitHub Release with that version's changelog notes and the built distributions. Dependabot keeps the workflow actions current.
 - `tests/test_readme.py` runs the README quickstart and compares its sample output (ignoring latency). It also checks that `docs/cli.md` lists every command with the right *(experimental)* label.
