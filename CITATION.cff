@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use engram in your research or writing, please cite it as below."
+title: "engram: an agent-maintained Markdown knowledge graph in Git"
+type: software
+authors:
+  - name: "engram contributors"
+repository-code: "https://github.com/kasimlohar/engram"
+url: "https://github.com/kasimlohar/engram"
+license: Apache-2.0
+version: 0.7.0
+date-released: "2026-12-17"
+keywords:
+  - agent-memory
+  - knowledge-graph
+  - markdown
+  - provenance
+  - ai-agents

@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in engram does not work as documented.
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. For a security problem, such as a Gate bypass, a prompt-injection path or an ACL escape, do not open an issue: report it privately as the [Security Policy](https://github.com/kasimlohar/engram/blob/main/SECURITY.md) describes.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got instead.
+      placeholder: |
+        I ran `engram validate --root ./my-vault` and expected PASS, but it reported ...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands, and if you can, a minimal Vault or Node that shows the problem. Remove anything private first.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command output
+      description: Paste the full output. It is shown as code, so no backticks are needed.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: engram version
+      description: The output of `pip show engram-kg | grep Version`, or the commit you installed from.
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      placeholder: "Python 3.12, macOS 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: integration
+    attributes:
+      label: Agent integration, if any
+      options:
+        - None
+        - Claude Code
+        - OpenCode
+        - Google Antigravity
+        - GitHub Actions
+        - Other

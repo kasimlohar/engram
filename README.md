@@ -2,10 +2,12 @@
 
 # engram
 
-**Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search.**
+**Memory for AI agents that you can audit: cited Markdown in Git, checked by code at every write and read.**
 
 [![Supported Python versions: 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Open Knowledge Format v0.2](https://img.shields.io/badge/OKF-v0.2-0f766e?style=flat-square)](templates/schema/engram.yaml)
+[![PyPI version](https://img.shields.io/pypi/v/engram-kg?style=flat-square&color=0f766e)](https://pypi.org/project/engram-kg/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/engram-kg?style=flat-square&label=downloads)](https://pypi.org/project/engram-kg/)
 [![CI status](https://img.shields.io/github/actions/workflow/status/kasimlohar/engram/ci.yml?style=flat-square&label=CI)](https://github.com/kasimlohar/engram/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](LICENSE)
 
@@ -13,10 +15,30 @@
 
 </div>
 
-`engram` keeps agent memory as compiled, cited knowledge instead of chunks re-retrieved at query time. Immutable **Sources** are preserved in Git and compiled into [OKF v0.2](templates/schema/engram.yaml) Markdown **Nodes** whose **Claims** carry SHA-256 span hashes. Deterministic code **Gates**, not prompt rules, guard every input, write, and read. The core has zero third-party Python runtime dependencies.
+`engram` keeps agent memory as compiled, cited knowledge instead of chunks re-retrieved at query time. Immutable **Sources** are kept in Git and compiled into [OKF v0.2](templates/schema/engram.yaml) Markdown **Nodes**. Use engram to:
+
+- Give agents long-term memory as plain Markdown that you can read, diff, and review like code.
+- Trace every **Claim** to the exact lines of its Source with a SHA-256 span hash, and catch Claims that go stale.
+- Stop poisoned or unreviewed writes with deterministic code **Gates**, not prompt rules.
+- Keep tenants apart: every read is checked against tenant and ACL roles before text reaches an agent.
+- Run with no services and no third-party Python runtime dependencies; search and graph are optional.
 
 > [!IMPORTANT]
 > Git-tracked Markdown is always the source of truth. Search indexes and graph databases are disposable **Projections**, never authoritative.
+
+## Why engram
+
+Most agent memory systems have an LLM extract facts at write time and store them in a database you query later. engram instead keeps memory as reviewed Markdown in Git and checks every write and read in code.
+
+| | **engram** | Vector memory (for example mem0) | Temporal graph (for example Graphiti) | Markdown notes (for example Basic Memory) |
+| :--- | :--- | :--- | :--- | :--- |
+| Source of truth | Markdown Nodes in Git | Vector store | Graph database | Markdown files |
+| Where a fact came from | Claim-level SHA-256 span hash into an immutable Source | Memory history, no source span | Each fact links to the episode it came from | Not tracked |
+| What decides a write | Deterministic code Gates, with fail-closed review | An LLM chooses add, update or delete | An LLM extracts and deduplicates | The agent writes directly |
+| Read scoping | Tenant and ACL roles, enforced in code | User, agent or run ID | Group ID | Project |
+| Services needed | None (search and graph Projections are optional) | An LLM and a vector store | An LLM and a graph database | None |
+
+Pick engram when answers have to be auditable and memory has to survive untrusted input. If you want the quickest drop-in personal memory, a vector memory library is simpler. See [When to use](#when-to-use) and [Why engram](docs/why-engram.md) for the full rationale.
 
 ## How it works
 
@@ -30,6 +52,46 @@ A **Vault** is a Git directory of Markdown Nodes. External input enters through 
 | `engram write-gate` | 5-stage Promotion checks, Trust Tier monotonicity, and fail-closed 4-eyes review | None |
 | `engram egress` | Tenant/ACL filtering, read-time nonces, and a `--high-stakes` Consensus Check | Optional `qmd` / Neo4j |
 | `engram integrate` | Opt-in, non-destructive installer for OpenCode, Claude Code, and Antigravity | None |
+
+### What memory looks like
+
+A Node is Markdown with frontmatter, and each Claim in its `.claims/` sidecar points at a hashed span of a Source. Trimmed from the [demo Vault](examples/demo-vault/wiki/entities/aurora-gateway.md):
+
+```markdown
+---
+type: Entity
+title: "Aurora Gateway"
+status: stable
+trust_tier: trusted
+tenant: default
+acl:
+  - engram-reader
+  - engram-editor
+  - engram-admin
+sources:
+  - id: rfc014
+    resource: /_sources/2026-01-10-aurora-architecture-rfc.md
+    sha256: 73c3a3f7841856c98d7f4f34c09f721495c6b5be03037323070b6d2d8d57383d
+---
+
+# Aurora Gateway
+
+Every external tenant request enters through Aurora Gateway, which enforces per-tenant
+quotas, idempotency keys, and request signing before forwarding traffic to internal
+gRPC backends.[^rfc014]
+```
+
+```json
+{
+  "id": "claim-aurora-ingress-role",
+  "source_id": "rfc014",
+  "span": "/_sources/2026-01-10-aurora-architecture-rfc.md#L8-L11",
+  "span_sha256": "ae17e792eaa3a1f024b841b02b395621ef68d14eae62d64be75009195e0d6d83",
+  "status": "valid"
+}
+```
+
+If the Source lines change, the hash no longer matches and `engram validate` reports the Claim as stale.
 
 All 20 commands are listed in the [CLI reference](docs/cli.md). The data flow, Vault layout, and a sample Node are in [Architecture](docs/architecture.md).
 
@@ -108,6 +170,19 @@ engram benchmark (10 tasks, baseline=grep, staleness=0.0, compile+dream=1028 tok
 
 `acc` is fact recall in the retrieved text and `cite` is the share of Claims whose span hash still matches its Source; see [Reading `bench` output](docs/cli.md#reading-bench-output).
 
+## Connect your agent
+
+`engram integrate` adds skills, hooks and an `AGENTS.md` snippet to your agent's project. It never overwrites your own files, and `--dry-run` shows every change first:
+
+```bash
+engram integrate claude --scope project        # Claude Code
+engram integrate opencode --scope project      # OpenCode
+engram integrate antigravity --scope project   # Google Antigravity
+engram integrate all --scope project --with-git-hook
+```
+
+What each integration installs is in [Agent integrations](docs/integrations.md).
+
 ## When to use
 
 **Use engram when:**
@@ -139,6 +214,8 @@ Prompt rules alone are not security boundaries. engram enforces them in code at 
 
 ## Contributing
 
+Bug reports, ideas and pull requests are welcome. Please read the [Code of Conduct](CODE_OF_CONDUCT.md), and use the issue templates when you [open an issue](https://github.com/kasimlohar/engram/issues/new/choose).
+
 The tests mock Neo4j and need no Docker or API keys:
 
 ```bash
@@ -147,6 +224,10 @@ pytest
 ```
 
 With `uv`: `uv sync`, then `uv run pytest`. See the [Contributing Guide](CONTRIBUTING.md) for the checks to run before opening a pull request.
+
+## Citation
+
+If you use engram in research or writing, cite it with the metadata in [`CITATION.cff`](CITATION.cff), or use **Cite this repository** on the GitHub page.
 
 ## License
 

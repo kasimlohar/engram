@@ -35,6 +35,13 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/kasimlohar/engram"
+Documentation = "https://github.com/kasimlohar/engram#documentation"
+Changelog = "https://github.com/kasimlohar/engram/blob/main/CHANGELOG.md"
+Issues = "https://github.com/kasimlohar/engram/issues"
+Source = "https://github.com/kasimlohar/engram"
+
 [project.scripts]
 engram = "engram.cli:main"
 
