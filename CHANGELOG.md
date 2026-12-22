@@ -16,7 +16,8 @@ All notable changes to `engram` will be documented in this file.
 
 - Community files: `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), issue templates for bugs and feature requests with a private route for security reports, a pull request template, and `CITATION.cff`.
 - The README opens with a plain tagline and a short list of what engram is for, and adds a **Why engram** comparison with other approaches to agent memory, a **What memory looks like** sample Node and Claim, a **Connect your agent** section, a **Citation** section, and a PyPI downloads badge.
-- PyPI now lists Homepage, Documentation, Changelog, Issues and Source links.
+- PyPI now lists Homepage, Documentation, Changelog, Issues and Source links, and a summary that matches the README tagline.
+- CI and the release workflow now test Python 3.14, and the package lists it as supported. `SECURITY.md` says which versions get security fixes, and version headings in this changelog link to their tags.
 - A `v*` tag now also creates a GitHub Release with that version's changelog notes and the built distributions. Dependabot keeps the workflow actions current.
 - `tests/test_readme.py` runs the README quickstart and compares its sample output (ignoring latency). It also checks that `docs/cli.md` lists every command with the right *(experimental)* label.
 - CI runs `twine check --strict` on the built distributions, checks that the wheel's README metadata has no relative links left, and checks `#anchor` links in the docs.
@@ -70,3 +71,7 @@ All notable changes to `engram` will be documented in this file.
 - Self-contained synthetic 13-node knowledge graph in `examples/demo-vault/` featuring an intentional `> CONFLICT:`, `.claims/` span-hash sidecars, a quarantined write sample, an Error Book entry, an `Attested Computation` receipt, and `golden_tasks.yaml`.
 - Minimal (<20 line) agent integration kits under `integrations/` for Claude Code, OpenCode, Cursor, and GitHub Actions.
 - Comprehensive `pytest` suite (`tests/`) covering schema/link/hash validation, mocked Neo4j sync & bi-temporal `as-of` queries, Ingress/Write/Egress security regressions, Error Book retirement, dreaming, attestation, merge queue, and local benchmark runs.
+
+[Unreleased]: https://github.com/kasimlohar/engram/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/kasimlohar/engram/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/kasimlohar/engram/releases/tag/v0.6.0

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "engram-kg"
 version = "0.7.0"
-description = "Agent-maintained Markdown knowledge graph in Git, with deterministic validation, security gates, and hybrid search."
+description = "Memory for AI agents that you can audit: cited Markdown in Git, checked by code at every write and read."
 dynamic = ["readme"]
 license = "Apache-2.0"
 requires-python = ">=3.11"
@@ -31,6 +31,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Libraries",
 ]
 dependencies = []

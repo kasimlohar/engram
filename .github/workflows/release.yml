@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       # No checkout: the wheel is tested from a directory with no access to src/.
       - name: Set up Python ${{ matrix.python-version }}
