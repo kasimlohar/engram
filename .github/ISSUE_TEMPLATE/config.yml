@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/kasimlohar/engram/security/advisories/new
+    about: Report Gate bypasses, prompt-injection paths and ACL escapes privately, not in a public issue.
+  - name: Read the documentation
+    url: https://github.com/kasimlohar/engram#documentation
+    about: Setup, architecture, the CLI reference and agent integrations.

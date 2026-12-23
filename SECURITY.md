@@ -19,6 +19,10 @@ surface. Security relies on deterministic code gates rather than prompt instruct
    - Wraps recalled snippets in read-time random nonce delimiters.
    - With `--high-stakes`, runs 3-path parallel consensus (`A-MemGuard`) to detect dormant memory poisoning (e.g., query-conditioned MINJA triggers) and quarantines implicated nodes into `_quarantine/` + `_quarantine/lessons.md`.
 
+## Supported Versions
+
+engram is in Beta (0.x). Security fixes are made in the latest release only, so upgrade with `pip install -U engram-kg` before reporting.
+
 ## Reporting a Vulnerability
 
 Please **do not** open a public GitHub issue for security vulnerabilities, prompt-injection

@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a new command, Gate, integration or improvement.
+labels: ["needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you are in, not only the solution you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like engram to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+  - type: checkboxes
+    id: contract
+    attributes:
+      label: On-disk format
+      description: The Vault layout, Node frontmatter and `.claims/` schema are engram's stable contract.
+      options:
+        - label: This change would affect the on-disk format.
