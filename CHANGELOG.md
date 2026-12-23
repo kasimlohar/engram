@@ -4,6 +4,10 @@ All notable changes to `engram` will be documented in this file.
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-23
+
+No change to the on-disk format, so no migration is needed.
+
 ### Changed
 
 - `LICENSE` is now the exact Apache License 2.0 text from apache.org. The previous file had reworded passages and no appendix, so GitHub could not detect the license.
@@ -76,6 +80,7 @@ All notable changes to `engram` will be documented in this file.
 - Minimal (<20 line) agent integration kits under `integrations/` for Claude Code, OpenCode, Cursor, and GitHub Actions.
 - Comprehensive `pytest` suite (`tests/`) covering schema/link/hash validation, mocked Neo4j sync & bi-temporal `as-of` queries, Ingress/Write/Egress security regressions, Error Book retirement, dreaming, attestation, merge queue, and local benchmark runs.
 
-[Unreleased]: https://github.com/kasimlohar/engram/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/kasimlohar/engram/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kasimlohar/engram/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kasimlohar/engram/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kasimlohar/engram/releases/tag/v0.6.0
