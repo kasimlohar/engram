@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "engram-kg"
-version = "0.7.0"
+version = "0.7.1"
 description = "Memory for AI agents that you can audit: cited Markdown in Git, checked by code at every write and read."
 dynamic = ["readme"]
 license = "Apache-2.0"
