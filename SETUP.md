@@ -189,9 +189,19 @@ Next, initialize a fresh vault in a new directory, ingest a sample source throug
 4. Test one bounded traversal (`expand`) and one point-in-time query (`as-of`):
 
    ```bash
-   engram query expand /wiki/decisions/0002-adaptive-sliding-window.md --hops 2
-   engram query as-of /wiki/decisions/0001-adopt-token-bucket-limits.md --date 2026-01-20
+   engram query expand /wiki/decisions/0002-adaptive-sliding-window.md --hops 2 --root examples/demo-vault --tenant default --roles engram-reader
+   engram query as-of /wiki/decisions/0001-adopt-token-bucket-limits.md --date 2026-01-20 --root examples/demo-vault --tenant default --roles engram-reader
    ```
+
+   `--tenant` and `--roles` are required. `--root` names the Vault whose Markdown authorizes each Node, and defaults to the current directory.
+
+5. Optionally, serve the same reads to an agent over MCP. The Tenant and roles are fixed when the server starts, and the model cannot change them:
+
+   ```bash
+   engram mcp --root examples/demo-vault --tenant default --roles engram-reader
+   ```
+
+   See [graph reads and access](docs/cli.md#graph-reads-and-access) for an MCP client configuration.
 
 ### LLM Providers (4-Eyes Review & Dreaming)
 

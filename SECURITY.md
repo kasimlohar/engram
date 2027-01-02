@@ -14,8 +14,11 @@ surface. Security relies on deterministic code gates rather than prompt instruct
 2. **5-Stage Write Gate (`engram write-gate`):**
    - Blocks canonical `wiki/` writes with unresolved ingress flags, missing/mismatched SHA-256 or `.claims/` span hashes, `trust_tier` downgrades (`untrusted -> trusted`), missing/unparseable or single-model 4-eyes reviews (fail-closed to `_quarantine/`), or unapproved contradictions.
 
-3. **Code-Enforced Egress RBAC & Memory Poisoning Defense (`engram egress`):**
+3. **Code-Enforced Egress RBAC & Memory Poisoning Defense (`engram egress`, `engram query`, `engram mcp`):**
    - Filters all file reads, `qmd` hits, and Neo4j traversals by caller `tenant` and `acl` roles in deterministic Python before any text enters an LLM prompt.
+   - Authorizes every Node in a graph result against the Markdown on disk, including Nodes inside each path, so an out-of-date Neo4j Projection cannot widen access. A path with a denied Node is reported as not found, with no reason.
+   - Requires `--tenant` and `--roles` on every graph read. `engram mcp` takes them at startup and never as tool arguments, so the model cannot choose its own access.
+   - Trusts the caller's `--tenant` and `--roles`: they are not authenticated. Whoever starts `engram` chooses them, and anyone with direct access to the Vault's files or to Neo4j can read every Tenant's Nodes.
    - Wraps recalled snippets in read-time random nonce delimiters.
    - With `--high-stakes`, runs 3-path parallel consensus (`A-MemGuard`) to detect dormant memory poisoning (e.g., query-conditioned MINJA triggers) and quarantines implicated nodes into `_quarantine/` + `_quarantine/lessons.md`.
 

@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     compile_schema.add_arguments(sub.add_parser("compile-schema", help="Compile schema/engram.yaml into JSON Schema and SHACL"))
     hook.add_arguments(sub.add_parser("hook", help="Handle agent pre-write, post-write, and compact lifecycle hooks"))
     integrate.add_arguments(sub.add_parser("integrate", help="Non-destructive installer for OpenCode, Claude Code, and Antigravity"))
-    sub.add_parser("mcp", help="[experimental] Run read-only stdio MCP server for Neo4j graph queries")
+    graph_mcp.add_arguments(sub.add_parser("mcp", help="[experimental] Run read-only stdio MCP server for Neo4j graph queries"))
 
     return parser
 
@@ -108,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if cmd == "integrate":
         return integrate.run(args)
     if cmd == "mcp":
-        return graph_mcp.main()
+        return graph_mcp.run(args)
 
     parser.error(f"Unknown subcommand: {cmd}")
     return 2

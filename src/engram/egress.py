@@ -12,7 +12,7 @@ import secrets
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, Callable
 
 from . import graph_query as gq
 from . import ingress as ig
@@ -42,6 +42,10 @@ MINJA_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"<<<(?:END_)?(?:RECALLED_MEMORY|UNTRUSTED_DATA)_NONCE_", re.IGNORECASE),
     ),
 )
+
+
+class AccessDenied(PermissionError):
+    """The caller may not read the Node that a graph read starts from."""
 
 
 def _authorize_doc(
@@ -693,6 +697,44 @@ def egress_search(
     return out
 
 
+def _graph_visibility(root: Path, tenant: str, roles: set[str]) -> Callable[[Any], bool]:
+    """Return a check that says whether the caller may see a path that the graph returned.
+
+    Nodes are authorized against the Markdown on disk. The Projection's own labels are not
+    trusted, since a Source Reference is projected as written and can resolve to a Node.
+    Everything else is a Source or Resource, which only engram-admin sees.
+    """
+    zones = ("/wiki/", "/research/")
+    decided: dict[str, bool] = {}
+
+    def decide(path: str) -> bool:
+        resolved, err = v.resolve_bundle_path(root, path)
+        on_disk = "" if err or resolved is None else f"/{v.relpath(resolved, root)}"
+        if path.startswith(zones) or on_disk.startswith(zones):
+            return _authorize_doc(root, path, tenant, roles)[0]
+        return "engram-admin" in roles
+
+    def visible(path: Any) -> bool:
+        if not isinstance(path, str):
+            return False
+        if path not in decided:
+            decided[path] = decide(path)
+        return decided[path]
+
+    return visible
+
+
+def _keep_visible_neighbors(raw: dict[str, Any], visible: Callable[[Any], bool]) -> None:
+    """Drop every neighbor that the caller may not see or that was reached through such a path."""
+    kept = [
+        nb for nb in raw["neighbors"]
+        if visible(nb["path"]) and all(visible(e["from"]) and visible(e["to"]) for e in nb["chain"])
+    ]
+    raw["redacted_by_rbac"] = len(raw["neighbors"]) - len(kept)
+    raw["neighbors"] = kept
+    raw["count"] = len(kept)
+
+
 def egress_graph(
     root: Path,
     graph_cmd: str,
@@ -715,58 +757,48 @@ def egress_graph(
     client = Neo4jClient()
     role_list = sorted(roles)
     edge_types = gq.parse_edge_filter(edges)
+    visible = _graph_visibility(root, tenant, roles)
 
     if graph_cmd == "expand":
         if not path:
             raise ValueError("expand requires --path")
         ok, meta = _authorize_doc(root, path, tenant, roles)
         if not ok:
-            raise PermissionError(f"ACCESS DENIED to anchor {path} ({meta.get('reason')})")
+            raise AccessDenied(f"ACCESS DENIED to anchor {path} ({meta.get('reason')})")
         raw = gq.run_expand(client, path, edge_types, hops, limit, tenant=tenant, roles=role_list)
-        filtered = []
-        redacted = 0
-        for nb in raw["neighbors"]:
-            if nb["label"] == "Document":
-                n_ok, _ = _authorize_doc(root, nb["path"], tenant, roles)
-                if not n_ok:
-                    redacted += 1
-                    continue
-            elif "engram-admin" not in roles:
-                redacted += 1
-                continue
-            filtered.append(nb)
-        raw["neighbors"] = filtered
-        raw["count"] = len(filtered)
-        raw["redacted_by_rbac"] = redacted
+        _keep_visible_neighbors(raw, visible)
     elif graph_cmd == "path":
         if not path or not path_b:
             raise ValueError("path requires --path and --path-b")
-        raw = gq.run_path(client, path, path_b, edge_types, hops, tenant=tenant, roles=role_list)
+        try:
+            raw = gq.run_path(client, path, path_b, edge_types, hops, tenant=tenant, roles=role_list)
+        except LookupError:
+            raw = gq.no_path(path, path_b, edge_types, hops)
+        on_path = [node["path"] for node in raw["nodes"]]
+        on_path += [end for edge in raw["edges"] for end in (edge["from"], edge["to"])]
+        if not all(visible(p) for p in on_path):
+            raw = gq.no_path(path, path_b, edge_types, hops)
+        # Always 0: any other count would say that a denied Node is why no path was found.
         raw["redacted_by_rbac"] = 0
     elif graph_cmd == "as-of":
         if not path or not iso_date:
             raise ValueError("as-of requires --path and --date")
         ok, meta = _authorize_doc(root, path, tenant, roles)
         if not ok:
-            raise PermissionError(f"ACCESS DENIED to anchor {path} ({meta.get('reason')})")
+            raise AccessDenied(f"ACCESS DENIED to anchor {path} ({meta.get('reason')})")
         raw = gq.run_as_of(client, path, iso_date, edge_types, hops, limit, tenant=tenant, roles=role_list)
-        filtered = [
-            nb for nb in raw["neighbors"]
-            if (nb["label"] == "Document" and _authorize_doc(root, nb["path"], tenant, roles)[0])
-            or (nb["label"] != "Document" and "engram-admin" in roles)
-        ]
-        raw["redacted_by_rbac"] = len(raw["neighbors"]) - len(filtered)
-        raw["neighbors"] = filtered
-        raw["count"] = len(filtered)
+        _keep_visible_neighbors(raw, visible)
     elif graph_cmd == "analytics":
-        raw = gq.run_analytics(client, top=top, tenant=tenant, roles=role_list)
+        raw = gq.run_analytics(client, top=top, tenant=tenant, roles=role_list, visible=visible)
+        # Always 0: every count in analytics describes authorized Nodes only.
         raw["redacted_by_rbac"] = 0
     else:
         raise ValueError(f"Unsupported graph subcommand: {graph_cmd}")
 
     consensus_report: dict[str, Any] | None = None
     doc_paths: list[str] = []
-    if path and path.startswith(("/wiki/", "/research/")):
+    # When no path was found, the start may be denied, and a Consensus Check on it would show.
+    if path and path.startswith(("/wiki/", "/research/")) and raw.get("found", True):
         doc_paths.append(path)
     for nb in raw.get("neighbors", []):
         if nb.get("label") == "Document" and isinstance(nb.get("path"), str):
