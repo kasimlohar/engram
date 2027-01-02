@@ -34,7 +34,7 @@ body:
     attributes:
       label: engram version
       description: The output of `pip show engram-kg | grep Version`, or the commit you installed from.
-      placeholder: "0.7.0"
+      placeholder: "0.8.0"
     validations:
       required: true
   - type: input
