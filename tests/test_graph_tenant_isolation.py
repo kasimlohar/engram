@@ -148,6 +148,30 @@ def test_egress_path_to_a_denied_node_looks_like_a_missing_node(
     assert denied == read(MISSING)
 
 
+@pytest.mark.parametrize("graph", ["fresh", "stale"])
+def test_query_path_from_a_node_to_itself_has_no_hops(
+    graph: str,
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(request.getfixturevalue(graph))
+
+    def read(node: str) -> dict[str, Any]:
+        # The second spelling has no leading slash and names the same Node.
+        argv = ["query", "path", node, node.lstrip("/"), *READER_FLAGS, "--json"]
+        assert cli.main(argv) == 0
+        return json.loads(capsys.readouterr().out)
+
+    same = read(POLICY)
+    assert (same["found"], same["hops"], same["edges"]) == (True, 0, [])
+    assert same["nodes"] == [{"path": POLICY, "title": "Tenant RBAC policy", "label": "Document"}]
+
+    denied = read(SECRET)
+    assert denied["found"] is False
+    assert json.loads(json.dumps(denied).replace(SECRET, MISSING)) == read(MISSING)
+
+
 def test_egress_analytics_ignores_denied_nodes(
     stale: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

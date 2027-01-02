@@ -165,6 +165,8 @@ class FakeNeo4jClient:
             active = (vf is None or vf <= as_of) and (vt is None or vt > as_of)
             return [{"active": active}]
         if "shortestPath(" in statement:
+            if p["a"] == p["b"]:
+                raise Neo4jError("The shortest path algorithm does not work when the start and end nodes are the same.")
             if p["a"] not in self.docs:
                 return []
             hit = self._traverse(statement, p, p["a"]).get(p["b"])

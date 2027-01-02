@@ -191,7 +191,14 @@ def run_path(
     path_a = normalize_bundle_path(path_a)
     path_b = normalize_bundle_path(path_b)
     max_hops = check_bounds(max_hops, 1, MAX_PATH_HOPS, "--max-hops")
-    _ensure_doc_exists(client, path_a, tenant=tenant, roles=roles)
+    start = _ensure_doc_exists(client, path_a, tenant=tenant, roles=roles)
+    if path_a == path_b:  # Neo4j's shortestPath raises an error when both ends are the same.
+        return {
+            **no_path(path_a, path_b, edge_types, max_hops),
+            "found": True,
+            "hops": 0,
+            "nodes": [{"path": path_a, "title": start["title"], "label": "Document"}],
+        }
     node_guard = _rbac_clause("n")
 
     rows = client.query(

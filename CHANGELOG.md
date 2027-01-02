@@ -17,6 +17,10 @@ All notable changes to `engram` will be documented in this file.
 - `engram egress graph path --high-stakes` leaves out the `consensus` report when no path is found, because the report could show that a denied Node exists.
 - `engram query` and `engram mcp` now add a line to `metrics.jsonl` in the Vault for each read, as `engram egress` does.
 
+### Fixed
+
+- `path` from a Node to itself answers with a path of 0 hops. Before, Neo4j rejected the query, and engram reported that Neo4j was unavailable.
+
 ### Migration
 
 - Add the caller's Tenant and roles to every `engram query` call, and `--root` if you do not run it from the Vault. A single-team Vault uses the `default` Tenant: `engram query analytics --root <vault> --tenant default --roles engram-reader`.
