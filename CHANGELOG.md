@@ -4,6 +4,10 @@ All notable changes to `engram` will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.0] — 2027-01-02
+
+`engram query` and `engram mcp` now require `--tenant` and `--roles`; see Migration. No change to the on-disk format.
+
 ### Security
 
 - **Graph reads no longer cross Tenants.** `engram mcp` returned every Tenant's Nodes, and `engram query` did the same unless it was given `--tenant` and `--roles`. Both now read through Egress.
@@ -16,6 +20,7 @@ All notable changes to `engram` will be documented in this file.
 - `path` shows Source and Resource nodes only to `engram-admin`, as `expand` already did. Other callers get the shortest route that does not pass through one. In `expand` and `as-of` results for those callers, hidden Sources no longer use up `--limit` or count in `redacted_by_rbac`.
 - `engram egress graph path --high-stakes` leaves out the `consensus` report when no path is found, because the report could show that a denied Node exists.
 - `engram query` and `engram mcp` now add a line to `metrics.jsonl` in the Vault for each read, as `engram egress` does.
+- The GitHub Actions template for Vaults pins `engram-kg~=0.8.0`.
 
 ### Fixed
 
@@ -105,7 +110,8 @@ No change to the on-disk format, so no migration is needed.
 - Minimal (<20 line) agent integration kits under `integrations/` for Claude Code, OpenCode, Cursor, and GitHub Actions.
 - Comprehensive `pytest` suite (`tests/`) covering schema/link/hash validation, mocked Neo4j sync & bi-temporal `as-of` queries, Ingress/Write/Egress security regressions, Error Book retirement, dreaming, attestation, merge queue, and local benchmark runs.
 
-[Unreleased]: https://github.com/kasimlohar/engram/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/kasimlohar/engram/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/kasimlohar/engram/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/kasimlohar/engram/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kasimlohar/engram/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kasimlohar/engram/releases/tag/v0.6.0

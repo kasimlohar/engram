@@ -16,7 +16,7 @@ jobs:
       # PyPI distribution is engram-kg (the "engram" name on PyPI is an unrelated package).
       # Pinned to one minor version: engram may change its on-disk format between
       # minor releases before 1.0, so upgrade on purpose after reading the changelog.
-      - run: pip install "engram-kg~=0.7.0"
+      - run: pip install "engram-kg~=0.8.0"
       - run: engram validate
       - run: engram attest verify
       - run: engram export-catalog --dry-run
