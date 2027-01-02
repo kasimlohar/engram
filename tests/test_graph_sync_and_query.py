@@ -278,7 +278,10 @@ def test_sync_and_query_graceful_hint_without_neo4j(
     err_sync = capsys.readouterr().err
     assert "docker compose up -d" in err_sync
 
-    rc_query = cli.main(["query", "analytics"])
+    rc_query = cli.main(
+        ["query", "--root", str(demo_vault_root), "analytics"]
+        + ["--tenant", "default", "--roles", "engram-reader"]
+    )
     assert rc_query == 1
     err_query = capsys.readouterr().err
     assert "docker compose up -d" in err_query

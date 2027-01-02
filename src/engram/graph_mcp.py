@@ -1,14 +1,20 @@
-"""Optional zero-dependency read-only stdio MCP wrapper for graph_query."""
+"""Optional zero-dependency read-only stdio MCP server for graph reads through Egress.
+
+The Tenant and roles are fixed when the server starts. They are never tool arguments, because the
+model must not choose its own access.
+"""
 
 from __future__ import annotations
 
+import argparse
 import json
+from pathlib import Path
 import sys
 from typing import Any
 
 from . import __version__
 from . import graph_query as gq
-from .neo4j_client import Neo4jClient, Neo4jError
+from .neo4j_client import Neo4jError
 
 TOOLS = [
     {
@@ -71,40 +77,58 @@ TOOLS = [
 ]
 
 
-def _handle_tool(name: str, args: dict[str, Any], client: Neo4jClient) -> dict[str, Any]:
+def _handle_tool(
+    name: str, args: dict[str, Any], root: Path, tenant: str, roles: set[str]
+) -> dict[str, Any]:
     if name == "graph_expand":
-        return gq.run_expand(
-            client,
-            str(args["path"]),
-            gq.parse_edge_filter(args.get("edges")),
-            int(args.get("hops", 2)),
-            int(args.get("limit", 25)),
+        return gq.read_through_egress(
+            root,
+            "expand",
+            tenant,
+            roles,
+            path=str(args["path"]),
+            edges=args.get("edges") or "",
+            hops=int(args.get("hops", 2)),
+            limit=int(args.get("limit", 25)),
         )
     if name == "graph_path":
-        return gq.run_path(
-            client,
-            str(args["path_a"]),
-            str(args["path_b"]),
-            gq.parse_edge_filter(args.get("edges")),
-            int(args.get("max_hops", 5)),
+        return gq.read_through_egress(
+            root,
+            "path",
+            tenant,
+            roles,
+            path=str(args["path_a"]),
+            path_b=str(args["path_b"]),
+            edges=args.get("edges") or "",
+            hops=int(args.get("max_hops", 5)),
         )
     if name == "graph_as_of":
-        return gq.run_as_of(
-            client,
-            str(args["path"]),
-            str(args["date"]),
-            gq.parse_edge_filter(args.get("edges")),
-            int(args.get("hops", 2)),
-            int(args.get("limit", 25)),
+        return gq.read_through_egress(
+            root,
+            "as-of",
+            tenant,
+            roles,
+            path=str(args["path"]),
+            iso_date=str(args["date"]),
+            edges=args.get("edges") or "",
+            hops=int(args.get("hops", 2)),
+            limit=int(args.get("limit", 25)),
         )
     if name == "graph_analytics":
-        return gq.run_analytics(client, int(args.get("top", 10)))
+        return gq.read_through_egress(
+            root, "analytics", tenant, roles, top=int(args.get("top", 10))
+        )
     raise KeyError(f"Unknown tool: {name}")
 
 
-def main(argv: list[str] | None = None) -> int:
-    _ = argv
-    client = Neo4jClient()
+def add_arguments(parser: argparse.ArgumentParser) -> None:
+    gq.add_caller_arguments(parser)
+
+
+def run(args: argparse.Namespace) -> int:
+    root = gq.resolve_vault(args.root, "mcp")
+    if root is None:
+        return 2
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
@@ -127,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
                 result = {"tools": TOOLS}
             elif method == "tools/call":
                 payload = _handle_tool(
-                    params.get("name", ""), params.get("arguments") or {}, client
+                    params.get("name", ""), params.get("arguments") or {}, root, args.tenant, args.roles
                 )
                 result = {
                     "content": [{"type": "text", "text": json.dumps(payload, indent=2)}],
@@ -140,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
             if req_id is not None:
                 sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": req_id, "result": result}) + "\n")
                 sys.stdout.flush()
-        except (ValueError, KeyError, LookupError, Neo4jError, json.JSONDecodeError) as exc:
+        except (ValueError, LookupError, Neo4jError, OSError) as exc:
             if req_id is not None:
                 sys.stdout.write(
                     json.dumps(
@@ -154,6 +178,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 sys.stdout.flush()
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Read-only stdio MCP server for engram graph reads through Egress."
+    )
+    add_arguments(parser)
+    return run(parser.parse_args(argv))
 
 
 if __name__ == "__main__":

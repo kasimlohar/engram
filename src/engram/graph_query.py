@@ -1,12 +1,17 @@
-"""Bounded graph-query CLI over engram's disposable Neo4j projection."""
+"""Bounded graph-query CLI over engram's disposable Neo4j projection.
+
+The ``run_*`` functions trust the Projection's copy of each Node's Tenant and ACL, which may be
+stale. Anything that shows results to an agent must call ``read_through_egress`` instead.
+"""
 
 from __future__ import annotations
 
 import argparse
 from collections import defaultdict, deque
 import json
+from pathlib import Path
 import sys
-from typing import Any
+from typing import Any, Callable
 
 from . import validate as v
 from .neo4j_client import Neo4jClient, Neo4jError
@@ -56,12 +61,18 @@ def check_bounds(value: int, low: int, high: int, name: str) -> int:
 
 
 def _rbac_clause(var: str) -> str:
+    # Only engram-admin may see Source and Resource nodes. Excluding them here, and not only at
+    # Egress, lets a shortest path go around them instead of being denied because of them.
     return (
-        f"(NOT ({var}:Document) OR ("
-        f"($tenant IS NULL OR {var}.tenant = $tenant) "
-        f"AND ($roles IS NULL OR ANY(role IN coalesce({var}.acl, []) WHERE role IN $roles))"
-        f"))"
+        f"(({var}:Document "
+        f"AND ($tenant IS NULL OR {var}.tenant = $tenant) "
+        f"AND ($roles IS NULL OR ANY(role IN coalesce({var}.acl, []) WHERE role IN $roles))) "
+        f"OR (NOT ({var}:Document) AND ($roles IS NULL OR 'engram-admin' IN $roles)))"
     )
+
+
+def _not_found(path: str) -> LookupError:
+    return LookupError(f"Document not found or access denied in Neo4j: {path}")
 
 
 def _ensure_doc_exists(
@@ -88,7 +99,7 @@ def _ensure_doc_exists(
         {"path": path, "tenant": tenant, "roles": roles},
     )
     if not rows:
-        raise LookupError(f"Document not found or access denied in Neo4j: {path}")
+        raise _not_found(path)
     return rows[0]
 
 
@@ -154,6 +165,20 @@ def run_expand(
     }
 
 
+def no_path(path_a: str, path_b: str, edge_types: list[str], max_hops: int) -> dict[str, Any]:
+    """The one answer for no route, a missing Node and a denied Node, so it hints at none of them."""
+    return {
+        "from": normalize_bundle_path(path_a),
+        "to": normalize_bundle_path(path_b),
+        "max_hops": max_hops,
+        "edge_types": edge_types,
+        "found": False,
+        "hops": None,
+        "nodes": [],
+        "edges": [],
+    }
+
+
 def run_path(
     client: Neo4jClient,
     path_a: str,
@@ -201,16 +226,7 @@ def run_path(
         },
     )
     if not rows:
-        return {
-            "from": path_a,
-            "to": path_b,
-            "max_hops": max_hops,
-            "edge_types": edge_types,
-            "found": False,
-            "hops": None,
-            "nodes": [],
-            "edges": [],
-        }
+        return no_path(path_a, path_b, edge_types, max_hops)
     hit = rows[0]
     return {
         "from": path_a,
@@ -318,7 +334,9 @@ def run_analytics(
     top: int = 10,
     tenant: str | None = None,
     roles: list[str] | None = None,
+    visible: Callable[[str], bool] | None = None,
 ) -> dict[str, Any]:
+    """Report hubs, clusters and asymmetries over the Nodes that ``visible`` accepts."""
     top = check_bounds(top, 1, 50, "--top")
     docs = client.query(
         """
@@ -353,7 +371,8 @@ def run_analytics(
         {"tenant": tenant, "roles": roles},
     )
 
-    doc_map = {d["path"]: d for d in docs}
+    doc_map = {d["path"]: d for d in docs if visible is None or visible(d["path"])}
+    rels = [r for r in rels if r["src"] in doc_map and r["dst"] in doc_map]
     in_deg: dict[str, int] = defaultdict(int)
     out_deg: dict[str, int] = defaultdict(int)
     adj: dict[str, set[str]] = {p: set() for p in doc_map}
@@ -543,7 +562,60 @@ def _print_text(subcommand: str, data: dict[str, Any]) -> None:
             print(f"  SUPERSEDES ({s['kind']}): {s['from']} -> {s['to']} ({s['detail']})")
 
 
+def _tenant_arg(raw: str) -> str:
+    tenant = raw.strip()
+    if not tenant:
+        raise argparse.ArgumentTypeError("must name a Tenant")
+    return tenant
+
+
+def _roles_arg(raw: str) -> set[str]:
+    roles = {role.strip() for role in raw.split(",") if role.strip()}
+    if not roles:
+        raise argparse.ArgumentTypeError("must include at least one role")
+    return roles
+
+
+def add_caller_arguments(parser: argparse.ArgumentParser, root_default: Any = v.DEFAULT_ROOT) -> None:
+    """Add the flags that say which Vault to read and on whose behalf."""
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=root_default,
+        help="Vault whose Markdown authorizes every Node returned (default: current directory)",
+    )
+    parser.add_argument("--tenant", type=_tenant_arg, required=True, help="Caller Tenant")
+    parser.add_argument(
+        "--roles", type=_roles_arg, required=True, help="Comma-separated caller ACL roles"
+    )
+
+
+def resolve_vault(root: Path, command: str) -> Path | None:
+    """Return the resolved Vault root, or explain on stderr why it cannot authorize reads."""
+    resolved = root.resolve()
+    if (resolved / "wiki").is_dir():
+        return resolved
+    print(f"{command}: no Vault at {resolved} (missing wiki/); pass --root <vault>", file=sys.stderr)
+    return None
+
+
+def read_through_egress(
+    root: Path, graph_cmd: str, tenant: str, roles: set[str], **options: Any
+) -> dict[str, Any]:
+    """Run one graph read through the Egress Gate and return its result without the envelope."""
+    from . import egress  # Egress imports this module, so import it on use.
+
+    try:
+        data = egress.egress_graph(root, graph_cmd, tenant, roles, **options)["data"]
+    except egress.AccessDenied:
+        # Same words as a Node that does not exist, so the caller learns nothing from a denial.
+        raise _not_found(normalize_bundle_path(options["path"])) from None
+    del data["redacted_by_rbac"]
+    return data
+
+
 def add_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--root", type=Path, default=v.DEFAULT_ROOT, help="Vault root, before or after the subcommand")
     sub = parser.add_subparsers(dest="query_command", required=True)
 
     p_exp = sub.add_parser("expand", help="Bounded multi-hop neighborhood traversal")
@@ -573,66 +645,49 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     p_ana.add_argument("--json", action="store_true", help="Emit JSON")
 
     for p_sub in (p_exp, p_path, p_asof, p_ana):
-        p_sub.add_argument("--tenant", default=None, help="Filter Document nodes by tenant")
-        p_sub.add_argument("--roles", default=None, help="Comma-separated caller ACL roles")
-
-
-def _parse_roles(raw: str | None) -> list[str] | None:
-    if not raw or not raw.strip():
-        return None
-    roles = [r.strip() for r in raw.split(",") if r.strip()]
-    return roles or None
+        # Suppressed, or it would overwrite a --root given before the subcommand.
+        add_caller_arguments(p_sub, root_default=argparse.SUPPRESS)
 
 
 def run(args: argparse.Namespace, parser: argparse.ArgumentParser | None = None) -> int:
-    client = Neo4jClient()
-    tenant = args.tenant.strip() if args.tenant else None
-    roles = _parse_roles(args.roles)
+    root = resolve_vault(args.root, "query")
+    if root is None:
+        return 2
     cmd = args.query_command
+    if cmd == "expand":
+        options = {"path": args.path, "edges": args.edges, "hops": args.hops, "limit": args.limit}
+    elif cmd == "path":
+        options = {
+            "path": args.path_a,
+            "path_b": args.path_b,
+            "edges": args.edges,
+            "hops": args.max_hops,
+        }
+    elif cmd == "as-of":
+        options = {
+            "path": args.path,
+            "iso_date": args.date,
+            "edges": args.edges,
+            "hops": args.hops,
+            "limit": args.limit,
+        }
+    elif cmd == "analytics":
+        options = {"top": args.top}
+    else:
+        if parser is not None:
+            parser.error(f"Unknown command: {cmd}")
+        return 2
 
     try:
-        if cmd == "expand":
-            result = run_expand(
-                client,
-                args.path,
-                parse_edge_filter(args.edges),
-                args.hops,
-                args.limit,
-                tenant=tenant,
-                roles=roles,
-            )
-        elif cmd == "path":
-            result = run_path(
-                client,
-                args.path_a,
-                args.path_b,
-                parse_edge_filter(args.edges),
-                args.max_hops,
-                tenant=tenant,
-                roles=roles,
-            )
-        elif cmd == "as-of":
-            result = run_as_of(
-                client,
-                args.path,
-                args.date,
-                parse_edge_filter(args.edges),
-                args.hops,
-                args.limit,
-                tenant=tenant,
-                roles=roles,
-            )
-        elif cmd == "analytics":
-            result = run_analytics(client, args.top, tenant=tenant, roles=roles)
-        else:
-            if parser is not None:
-                parser.error(f"Unknown command: {cmd}")
-            return 2
+        result = read_through_egress(root, cmd, args.tenant, args.roles, **options)
     except (ValueError, LookupError) as exc:
         print(f"query: {exc}", file=sys.stderr)
         return 2
     except Neo4jError as exc:
         print_hint(neo4j_setup_hint(str(exc)))
+        return 1
+    except OSError as exc:  # Egress records each read in the Vault's metrics.jsonl.
+        print(f"query: {exc}", file=sys.stderr)
         return 1
 
     if getattr(args, "json", False):

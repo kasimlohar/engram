@@ -433,6 +433,23 @@ def test_graph_reads_refuse_a_root_that_is_not_a_vault(
     assert list(tmp_path.iterdir()) == []
 
 
+def test_graph_reads_report_a_vault_they_cannot_log_to(
+    fresh: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (fresh / "metrics.jsonl").unlink(missing_ok=True)
+    (fresh / "metrics.jsonl").mkdir()
+    flags = ["--root", str(fresh), *READER_FLAGS]
+    assert cli.main(["query", "analytics", *flags]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("query: ")
+
+    (response,) = _call_mcp(
+        lambda: cli.main(["mcp", *flags]), [("graph_analytics", {})], monkeypatch, capsys
+    )
+    assert "error" in response
+
+
 # The next two pass before and after the fix: they pin the output that `query` already had.
 
 EDGE = {"type": "DEPENDS_ON", "from": GATEWAY, "to": LEDGER, "valid_from": None, "valid_to": None}
