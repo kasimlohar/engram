@@ -39,10 +39,38 @@ Commands marked *(experimental)* work and are tested, but their flags, output, a
 | :--- | :--- | :--- |
 | `engram reindex` | Cross-platform refresh of the disposable `qmd` and Neo4j **Projections** | `qmd` / Neo4j |
 | `engram sync-graph` | Idempotent, LLM-free Markdown-to-Neo4j Projection sync | Neo4j |
-| `engram query` | Bounded Neo4j traversal (`expand`, `path`, `as-of`, `analytics`) | Neo4j |
+| `engram query` | Bounded Neo4j traversal (`expand`, `path`, `as-of`, `analytics`) through **Egress**; requires `--tenant` and `--roles` | Neo4j |
 | `engram hook` | Unified `pre-write`, `post-write`, and `compact` handler for agent runtimes | None |
 | `engram integrate` | Opt-in, non-destructive installer for OpenCode, Claude Code, and Antigravity ([details](integrations.md)) | None |
-| `engram mcp` *(experimental)* | Optional read-only stdio MCP server wrapping `engram query` | Neo4j |
+| `engram mcp` *(experimental)* | Optional read-only stdio MCP server for the same four graph reads; requires `--tenant` and `--roles` at startup | Neo4j |
+
+## Graph reads and access
+
+`engram query`, `engram mcp`, and `engram egress graph` all read through **Egress**. Neo4j finds the candidates, and the Markdown in `--root` (default: the current directory) decides what the caller sees:
+
+- Every **Node** in a result is checked against its current `tenant` and `acl`, including the Nodes inside each `chain`. A Projection that is out of date cannot widen access.
+- `path` answers `found: false` when there is no route, when a Node does not exist, and when a Node on the route is denied. It does not say which.
+- `analytics` computes hubs, clusters, and every count from authorized Nodes only.
+- Only the `engram-admin` role sees **Source** and Resource nodes.
+
+```bash
+engram query expand /wiki/entities/aurora-gateway.md --root <vault> --tenant default --roles engram-reader
+```
+
+Give an MCP client the **Tenant** and roles when it starts the server. The tools do not accept them as arguments, so the model cannot choose its own access:
+
+```json
+{
+  "mcpServers": {
+    "engram-graph": {
+      "command": "engram",
+      "args": ["mcp", "--root", "<vault>", "--tenant", "default", "--roles", "engram-reader"]
+    }
+  }
+}
+```
+
+Like other Egress reads, each graph read adds a line to `metrics.jsonl` in the Vault.
 
 ## Reading `bench` output
 

@@ -92,7 +92,7 @@ WARN  wiki/decisions/0001-adopt-token-bucket-limits.md: missing .claims/ sidecar
 engram validation: 13 node(s), 15 link document(s), 36 bundle link(s), 21 typed edge(s), 15 source reference(s)
 engram claims: 10 sidecar(s), 13 claim(s), 0 stale claim(s)
 engram hygiene: 0 orphan(s), 0 duplicate group(s), 1 open conflict(s)
-engram agents: 37/150 instructions (18 rule block(s))
+engram agents: 38/150 instructions (18 rule block(s))
 PASS: 0 errors, 3 warning(s)
 engram benchmark (10 tasks, baseline=grep, staleness=0.0, compile+dream=1028 tok, break_even=12.9 queries):
   engram_stack           acc=0.950 cite=1.000 lat=17.11ms tok=5299 ({'single_fact': 0.9, 'multi_hop': 1.0, 'contradiction_temporal': 1.0})

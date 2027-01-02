@@ -16,7 +16,7 @@ Follow `engram/AGENTS.md` (single source of truth in Git-tracked Markdown; `qmd`
 2. **Conceptual / paraphrased recall:** Use `qmd query` (`intent:`, `lex:`, `vec:`); inspect snippets and open only the top 2–5 pages.
 3. **Mandatory exact fallback:** If `qmd query` returns weak results, re-run `qmd search` or `grep` before concluding a topic is missing.
 4. **Relationship traversal:** Follow typed frontmatter edges (`depends_on`, `supersedes`, `contradicts`, `related`) and vault-relative `/wiki/...` links.
-5. **Multi-hop, temporal & RBAC egress:** Use `engram query expand|path|as-of|analytics` for bounded Neo4j traversal and `engram egress read|search|graph --tenant <t> --roles <r>` for code-enforced ACL/nonce-wrapped reads (`--high-stakes` enables A-MemGuard consensus).
+5. **Multi-hop, temporal & RBAC egress:** Use `engram query expand|path|as-of|analytics --root engram --tenant <t> --roles <r>` for bounded Neo4j traversal and `engram egress --root engram read|search|graph --tenant <t> --roles <r>` for nonce-wrapped reads (`--high-stakes` enables A-MemGuard consensus). Both check every Node's Tenant and ACL in code. Pass the Tenant and roles you were given; never choose your own.
 
 ## OKF v0.2 & `.claims/` Discipline
 

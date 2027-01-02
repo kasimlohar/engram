@@ -4,6 +4,27 @@ All notable changes to `engram` will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Graph reads no longer cross Tenants.** `engram mcp` returned every Tenant's Nodes, and `engram query` did the same unless it was given `--tenant` and `--roles`. Both now read through Egress.
+- Egress authorizes every Node in an `expand`, `path`, `as-of` or `analytics` result against the Markdown on disk, including the Nodes inside each `chain`. Before, `path`, `analytics` and every `chain` trusted the Neo4j copy, so a Node whose `tenant` or `acl` had changed since the last sync could still leak.
+
+### Changed
+
+- **`engram query` and `engram mcp` require `--tenant` and `--roles` (breaking).** Both accept `--root`, the Vault whose Markdown authorizes each Node (default: the current directory), and exit with code 2 if it has no `wiki/` folder. The MCP tools do not accept a Tenant or roles as arguments.
+- `path` answers `found: false` when a Node on the route is denied or does not exist. A missing or denied start used to be an error with exit code 2.
+- `path` shows Source and Resource nodes only to `engram-admin`, as `expand` already did. Other callers get the shortest route that does not pass through one. In `expand` and `as-of` results for those callers, hidden Sources no longer use up `--limit` or count in `redacted_by_rbac`.
+- `engram egress graph path --high-stakes` leaves out the `consensus` report when no path is found, because the report could show that a denied Node exists.
+- `engram query` and `engram mcp` now add a line to `metrics.jsonl` in the Vault for each read, as `engram egress` does.
+
+### Migration
+
+- Add the caller's Tenant and roles to every `engram query` call, and `--root` if you do not run it from the Vault. A single-team Vault uses the `default` Tenant: `engram query analytics --root <vault> --tenant default --roles engram-reader`.
+- Add the same flags to the `engram mcp` command in your MCP client configuration: `engram mcp --root <vault> --tenant default --roles engram-reader`. Without them the server exits at startup.
+- If a script treated exit code 2 from `engram query path` as "Node not found", check `found` in the `--json` output instead.
+- To see Sources on a path, pass the `engram-admin` role.
+- No on-disk change and no re-sync are needed. To update a Vault's own `AGENTS.md`, copy the "Multi-hop & temporal queries" rule from `templates/AGENTS.md`.
+
 ## [0.7.1] — 2026-12-23
 
 No change to the on-disk format, so no migration is needed.

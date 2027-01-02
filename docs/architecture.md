@@ -117,7 +117,9 @@ Core workflows run locally with no external services. When a corpus grows beyond
   ```bash
   docker compose up -d
   engram sync-graph --root examples/demo-vault
-  engram query analytics
+  engram query analytics --root examples/demo-vault --tenant default --roles engram-reader
   ```
+
+  Neo4j only finds candidates. Every graph read goes through **Egress**, which checks each Node in the result against the `tenant` and `acl` in its Markdown, so a Projection that is out of date cannot show a Node to the wrong **Tenant**. See [graph reads and access](cli.md#graph-reads-and-access).
 
 See [SETUP.md](../SETUP.md#4-optional-services-setup) for keeping `qmd` warm with `qmd mcp --http --daemon` and for Neo4j `.env` configuration. If `qmd` or Neo4j is unavailable, engram prints a setup hint and leaves the canonical Markdown untouched.

@@ -45,8 +45,8 @@ graph, embeddings, SQLite files, and caches are disposable and never authoritati
    <!-- why: typed edges and links are the graph; broad crawling is token-expensive. -->
 5. **Multi-hop & temporal queries.** Use `engram query` (`expand`, `path`,
    `as-of`, `analytics`) or `engram egress graph` for dependency chains and
-   point-in-time history.
-   <!-- why: bounded Neo4j traversal beats multi-turn file crawling on multi-hop queries. -->
+   point-in-time history. Pass the `--tenant` and `--roles` you were given.
+   <!-- why: bounded Neo4j traversal beats multi-turn file crawling on multi-hop queries; both flags are required, and agents must not choose their own access. -->
 
 ## Consolidation, security & governance
 
