@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 import pytest
@@ -13,11 +14,19 @@ from engram import sync_graph as sg
 from engram.neo4j_client import Neo4jError
 
 
+DOC_COLUMNS = ("path", "title", "type", "status", "trust_tier", "tenant", "acl", "valid_from", "valid_to")
+
+
 class FakeNeo4jClient:
-    """In-memory mock Neo4j client verifying Cypher payloads without a live container."""
+    """In-memory mock Neo4j client verifying Cypher payloads without a live container.
+
+    Like the real Projection, it answers from its own synced copy of each Node and never
+    looks at the Markdown, so a Vault edited after ``sync`` leaves it stale.
+    """
 
     def __init__(self) -> None:
         self.docs: dict[str, dict[str, Any]] = {}
+        self.labels: dict[str, str] = {}
         self.rels: list[dict[str, Any]] = []
         self.queries: list[tuple[str, dict[str, Any]]] = []
 
@@ -25,6 +34,80 @@ class FakeNeo4jClient:
         self, statements: list[tuple[str, dict[str, Any] | None]]
     ) -> list[list[dict[str, Any]]]:
         return [self.query(stmt, params) for stmt, params in statements]
+
+    def _doc_allowed(self, path: str, p: dict[str, Any]) -> bool:
+        """Apply $tenant and $roles to one Document, where null means no filter."""
+        doc = self.docs.get(path)
+        if doc is None:
+            return False
+        if p.get("tenant") is not None and doc.get("tenant") != p["tenant"]:
+            return False
+        return p.get("roles") is None or bool(set(doc.get("acl", [])) & set(p["roles"]))
+
+    def _traverse(
+        self, statement: str, p: dict[str, Any], start: str, as_of: str | None = None
+    ) -> dict[str, tuple[list[str], list[dict[str, Any]]]]:
+        """Shortest (nodes, chain) from start to every node the statement's guards let through."""
+        bound = re.search(r"\*1\.\.(\d+)", statement)
+        assert bound, "traversal must be bounded"
+        guards_non_documents = "'engram-admin' IN $roles" in statement
+
+        def active(item: dict[str, Any]) -> bool:
+            vf, vt = item.get("valid_from"), item.get("valid_to")
+            return as_of is None or ((vf is None or vf <= as_of) and (vt is None or vt > as_of))
+
+        def node_ok(path: str) -> bool:
+            if self.labels.get(path) == "Document":
+                return self._doc_allowed(path, p) and active(self.docs[path])
+            roles = p.get("roles")
+            return not guards_non_documents or roles is None or "engram-admin" in roles
+
+        if not node_ok(start):
+            return {}
+        reached: dict[str, tuple[list[str], list[dict[str, Any]]]] = {start: ([start], [])}
+        frontier = [start]
+        for _ in range(int(bound.group(1))):
+            following: list[str] = []
+            for cur in frontier:
+                nodes, chain = reached[cur]
+                for rel in self.rels:
+                    if rel["type"] not in p["edge_types"] or cur not in (rel["src"], rel["dst"]):
+                        continue
+                    other = rel["dst"] if rel["src"] == cur else rel["src"]
+                    if other in reached or not active(rel) or not node_ok(other):
+                        continue
+                    edge = {
+                        "type": rel["type"],
+                        "from": rel["src"],
+                        "to": rel["dst"],
+                        "valid_from": rel.get("valid_from"),
+                        "valid_to": rel.get("valid_to"),
+                    }
+                    reached[other] = (nodes + [other], chain + [edge])
+                    following.append(other)
+            frontier = following
+        return reached
+
+    def _neighbors(
+        self, statement: str, p: dict[str, Any], columns: tuple[str, ...], as_of: str | None = None
+    ) -> list[dict[str, Any]]:
+        hits = []
+        for path, (_, chain) in self._traverse(statement, p, p["path"], as_of).items():
+            if path == p["path"]:
+                continue
+            doc = self.docs.get(path, {})
+            defaults = {"path": path, "title": path, "valid_from": None, "valid_to": None}
+            hits.append(
+                {
+                    "path": path,
+                    "label": self.labels[path],
+                    **{col: doc.get(col, defaults.get(col, "")) for col in columns},
+                    "hops": len(chain),
+                    "chain": chain,
+                }
+            )
+        hits.sort(key=lambda h: (h["hops"], h["path"]))
+        return hits[: p["limit"]]
 
     def query(
         self, statement: str, params: dict[str, Any] | None = None
@@ -40,14 +123,25 @@ class FakeNeo4jClient:
         if "MERGE (d:Document {path: doc.path})" in statement:
             for doc in p.get("docs", []):
                 self.docs[doc["path"]] = dict(doc)
+                self.labels[doc["path"]] = "Document"
             return []
         if "DETACH DELETE s, d" in statement:
             for path in p.get("paths", []):
                 self.docs.pop(path, None)
+                self.rels = [r for r in self.rels if path not in (r["src"], r["dst"])]
             return []
-        if "CREATE (a)-[r:" in statement:
-            rel_type = statement.split("CREATE (a)-[r:", 1)[1].split("]", 1)[0]
+        if "MATCH (d)-[r]->()" in statement and "DELETE r" in statement:
+            self.rels = [r for r in self.rels if r["src"] not in p["paths"]]
+            return []
+        created = re.search(
+            r"MERGE \(\w+:(\w+) \{path: row\.dst\}\).*?(?:CREATE|MERGE) \(a\)-\[r:(\w+)",
+            statement,
+            re.DOTALL,
+        )
+        if created:
+            label, rel_type = created.groups()
             for row in p.get("rows", []):
+                self.labels.setdefault(row["dst"], label)
                 self.rels.append({"type": rel_type, **row})
             return []
         if "RETURN docs, secs, srcs, count(r) AS rels" in statement:
@@ -55,20 +149,14 @@ class FakeNeo4jClient:
                 {
                     "docs": len(self.docs),
                     "secs": 0,
-                    "srcs": 3,
+                    "srcs": sum(1 for label in self.labels.values() if label == "Source"),
                     "rels": len(self.rels),
                 }
             ]
         if "MATCH (d:Document {path: $path})" in statement and "d.acl" in statement:
-            target = p.get("path")
-            doc = self.docs.get(target)
-            if not doc:
+            if not self._doc_allowed(p["path"], p):
                 return []
-            if p.get("tenant") is not None and doc.get("tenant") != p.get("tenant"):
-                return []
-            if p.get("roles") is not None and not (set(doc.get("acl", [])) & set(p["roles"])):
-                return []
-            return [doc]
+            return [{col: self.docs[p["path"]].get(col) for col in DOC_COLUMNS}]
         if "AS active" in statement:
             doc = self.docs.get(p.get("path"), {})
             as_of = p.get("as_of", "")
@@ -76,54 +164,50 @@ class FakeNeo4jClient:
             vt = doc.get("valid_to")
             active = (vf is None or vf <= as_of) and (vt is None or vt > as_of)
             return [{"active": active}]
+        if "shortestPath(" in statement:
+            if p["a"] not in self.docs:
+                return []
+            hit = self._traverse(statement, p, p["a"]).get(p["b"])
+            if hit is None:
+                return []
+            nodes, chain = hit
+            return [
+                {
+                    "nodes": [
+                        {
+                            "path": n,
+                            "title": self.docs.get(n, {}).get("title", n),
+                            "label": self.labels[n],
+                        }
+                        for n in nodes
+                    ],
+                    "edges": chain,
+                    "hops": len(chain),
+                }
+            ]
         if "neighbor.valid_from AS valid_from" in statement:
-            # Simulate Neo4j bi-temporal edge & node filtering
-            as_of = p["as_of"]
-            allowed_edges = set(p["edge_types"])
-            anchor = p["path"]
-            hits = []
-            for rel in self.rels:
-                if rel["type"] not in allowed_edges:
-                    continue
-                if rel["src"] != anchor and rel["dst"] != anchor:
-                    continue
-                rvf, rvt = rel.get("valid_from"), rel.get("valid_to")
-                if not ((rvf is None or rvf <= as_of) and (rvt is None or rvt > as_of)):
-                    continue
-                nb_path = rel["dst"] if rel["src"] == anchor else rel["src"]
-                nb = self.docs.get(nb_path, {"path": nb_path, "title": nb_path, "type": "Entity", "status": "stable"})
-                nvf, nvt = nb.get("valid_from"), nb.get("valid_to")
-                if not ((nvf is None or nvf <= as_of) and (nvt is None or nvt > as_of)):
-                    continue
-                hits.append(
-                    {
-                        "path": nb_path,
-                        "label": "Document",
-                        "title": nb.get("title", nb_path),
-                        "type": nb.get("type", ""),
-                        "status": nb.get("status", ""),
-                        "valid_from": nvf,
-                        "valid_to": nvt,
-                        "hops": 1,
-                        "chain": [
-                            {
-                                "type": rel["type"],
-                                "from": rel["src"],
-                                "to": rel["dst"],
-                                "valid_from": rvf,
-                                "valid_to": rvt,
-                            }
-                        ],
-                    }
-                )
-            return hits
+            columns = ("title", "type", "status", "valid_from", "valid_to")
+            return self._neighbors(statement, p, columns, as_of=p["as_of"])
+        if "AS chain" in statement:
+            return self._neighbors(statement, p, ("title", "type", "status", "trust_tier", "tenant"))
         if "ORDER BY d.path ASC" in statement:
-            return list(self.docs.values())
+            columns = ("path", "title", "type", "status", "valid_from", "valid_to")
+            return [
+                {col: doc.get(col) for col in columns}
+                for path, doc in sorted(self.docs.items())
+                if self._doc_allowed(path, p)
+            ]
         if "type(r) AS rel_type" in statement:
             return [
-                {**r, "rel_type": r["type"]}
+                {
+                    "src": r["src"],
+                    "dst": r["dst"],
+                    "rel_type": r["type"],
+                    "valid_from": r.get("valid_from"),
+                    "valid_to": r.get("valid_to"),
+                }
                 for r in self.rels
-                if r["src"] in self.docs and r["dst"] in self.docs
+                if self._doc_allowed(r["src"], p) and self._doc_allowed(r["dst"], p)
             ]
         return []
 
